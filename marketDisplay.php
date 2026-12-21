@@ -1129,7 +1129,7 @@ if (isset($_GET['seller'])) {
   <div class="container">
     <section class="topSection">
       <div class="cart-wrapper" onclick="toggleCartBar()">
-        <span class="cart-icon">📦</span>
+        <i class="fa-solid fa-cart-arrow-down"></i>
         <span class="cart-count">0</span>
       </div>
       <button onclick="goBackHandler()">

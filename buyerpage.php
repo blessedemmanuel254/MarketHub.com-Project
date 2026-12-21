@@ -1046,42 +1046,14 @@ $pendingOrders = count($pendingItems);
               <td>KES&nbsp;<?= number_format($order['subtotal'], 2) ?></td>
 
               <!-- PAYMENT STATUS -->
-              <td>
-                  <?php
-                      $paymentClass = strtolower($order['payment_status']);
-
-                      if ($paymentClass === 'paid') {
-                          $paymentText = '<i class="fa-solid fa-circle-check"></i>';
-                      } else {
-                          $paymentText = '<i class="fa-solid fa-circle-exclamation"></i>';
-                      }
-                  ?>
-                  <span class="badge <?= $paymentClass ?>"><?= $paymentText ?></span>
-              </td>
+              <td><span class="badge paid">Paid</span></td>
 
               <!-- ORDER / SHIPMENT STATUS -->
+
               <td>
-                  <?php
-                      $statusClass = strtolower($order['order_status']);
-
-                      switch ($statusClass) {
-                          case 'pending':
-                              $statusText = '<i class="fa-regular fa-clock"></i>';
-                              break;
-
-                          case 'shipped':
-                              $statusText = '<i class="fa-solid fa-truck"></i>';
-                              break;
-
-                          case 'delivered':
-                              $statusText = '<i class="fa-solid fa-envelope-circle-check"></i>';
-                              break;
-
-                          default:
-                              $statusText = ucwords($order['order_status']);
-                      }
-                  ?>
-                  <span class="badge <?= $statusClass ?>"><?= $statusText ?></span>
+                  <span class="badge <?= strtolower($order['order_status']) ?>">
+                      <?= htmlspecialchars($order['order_status']) ?>
+                  </span>
               </td>
 
               <!-- ACTIONS -->

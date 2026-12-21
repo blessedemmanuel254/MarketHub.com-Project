@@ -152,6 +152,661 @@ button,input{font:inherit}button{cursor:pointer;border:0}img{width:100%;display:
 .search-panel{top:66px;padding:15px}.search-panel-head strong{font-size:13px}
 }
 @media(max-width:380px){.logo{font-size:18px}.logo-icon{width:28px;height:28px}.search-box input{height:40px;font-size:12px}.main-tab{font-size:12px;padding:13px 6px}.product-image{height:145px}.product-price{font-size:14px}.shop-cover-wrap{height:88px}}
+
+
+/* =========================================
+   MAKETHUB PROFESSIONAL PRODUCT VIEW
+========================================= */
+
+.product-view-overlay {
+    display:none;
+    position:fixed;
+    inset:0;
+    z-index:500;
+    background:#fff;
+    overflow-y:auto;
+    animation:viewFade .25s ease;
+}
+
+.product-view-overlay.active {
+    display:block;
+}
+
+@keyframes viewFade {
+    from {opacity:0;transform:translateY(8px)}
+    to {opacity:1;transform:translateY(0)}
+}
+
+.product-view-container {
+    max-width:1350px;
+    margin:auto;
+    padding:0 28px 50px;
+}
+
+.product-view-header {
+    height:75px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    border-bottom:1px solid #eee;
+}
+
+.view-back,.view-close {
+    background:none;
+    color:#444;
+    font-size:14px;
+}
+
+.view-back span {margin-left:7px}
+
+.view-brand {
+    font-size:25px;
+    font-weight:900;
+    letter-spacing:-1px;
+    color:#111;
+}
+
+.view-brand span {color:var(--green)}
+
+.view-close {
+    width:38px;
+    height:38px;
+    border-radius:50%;
+    background:#f4f5f5;
+    font-size:18px;
+}
+
+.product-breadcrumb {
+    font-size:12px;
+    color:#888;
+    padding:18px 0 24px;
+}
+
+/* MAIN LAYOUT */
+
+.product-view-layout {
+    display:grid;
+    grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+    gap:45px;
+    align-items:start;
+}
+
+.product-gallery {
+    min-width:0;
+    position:sticky;
+    top:15px;
+}
+
+.product-gallery-main {
+    position:relative;
+    background:#f6f7f7;
+    border-radius:13px;
+    overflow:hidden;
+}
+
+.product-view-image {
+    height:510px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    position:relative;
+    cursor:zoom-in;
+}
+
+.product-view-image img {
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    transition:transform .25s ease;
+    transform-origin:center center;
+}
+
+.product-view-image.zoomed {
+    cursor:zoom-out;
+}
+
+.product-view-image.zoomed img {
+    transform:scale(2.5);
+}
+
+.zoom-indicator {
+    position:absolute;
+    bottom:15px;
+    left:15px;
+    background:rgba(255,255,255,.95);
+    color:#555;
+    border-radius:20px;
+    padding:9px 13px;
+    font-size:11px;
+    pointer-events:none;
+}
+
+.zoom-indicator span {
+    font-size:17px;
+    margin-right:5px;
+}
+
+.gallery-arrow {
+    position:absolute;
+    top:50%;
+    transform:translateY(-50%);
+    width:40px;
+    height:40px;
+    border-radius:50%;
+    background:white;
+    box-shadow:0 2px 12px rgba(0,0,0,.1);
+    font-size:25px;
+    color:#333;
+    z-index:2;
+}
+
+.gallery-prev {left:12px}
+.gallery-next {right:12px}
+
+.gallery-favorite {
+    position:absolute;
+    top:15px;
+    right:15px;
+    width:40px;
+    height:40px;
+    border-radius:50%;
+    background:white;
+    font-size:22px;
+    color:#777;
+    z-index:2;
+}
+
+.gallery-favorite.active {color:#e44848}
+
+.product-thumbnails {
+    display:flex;
+    gap:10px;
+    overflow-x:auto;
+    padding:14px 0;
+    scrollbar-width:thin;
+}
+
+.product-thumbnail {
+    width:75px;
+    height:75px;
+    min-width:75px;
+    border:2px solid transparent;
+    background:#f5f6f6;
+    border-radius:8px;
+    overflow:hidden;
+    cursor:pointer;
+    position:relative;
+}
+
+.product-thumbnail.active {
+    border-color:var(--green);
+}
+
+.product-thumbnail img {
+    width:100%;
+    height:100%;
+    object-fit:contain;
+}
+
+.product-thumbnail.video-thumb:after {
+    content:"▶";
+    position:absolute;
+    inset:0;
+    display:grid;
+    place-items:center;
+    color:white;
+    background:rgba(0,0,0,.3);
+    font-size:18px;
+}
+
+.gallery-media-label {
+    display:flex;
+    justify-content:space-between;
+    font-size:11px;
+    color:#888;
+    border-top:1px solid #eee;
+    padding-top:12px;
+}
+
+/* PRODUCT DETAILS */
+
+.product-information {min-width:0}
+
+.product-seller-label {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12px;
+    color:#777;
+    margin-bottom:13px;
+}
+
+.seller-online-dot {
+    width:8px;
+    height:8px;
+    background:#19a765;
+    border-radius:50%;
+}
+
+.product-information h1 {
+    font-size:27px;
+    line-height:1.4;
+    color:#181818;
+    margin-bottom:12px;
+    font-weight:700;
+}
+
+.product-meta {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:10px;
+    font-size:12px;
+    color:#888;
+    padding-bottom:18px;
+    border-bottom:1px solid #eee;
+}
+
+.view-rating {color:#f1a000;letter-spacing:1px}
+
+.meta-divider {
+    width:1px;
+    height:14px;
+    background:#ddd;
+}
+
+.view-price-section {
+    padding:23px 0;
+    border-bottom:1px solid #eee;
+}
+
+.view-current-price {
+    font-size:32px;
+    font-weight:800;
+    color:#151515;
+}
+
+.view-old-price {
+    color:#999;
+    font-size:13px;
+    text-decoration:line-through;
+    margin-top:5px;
+}
+
+.view-discount {
+    display:inline-block;
+    color:#e34e40;
+    background:#fff0ed;
+    padding:5px 9px;
+    font-size:11px;
+    border-radius:4px;
+    margin-top:8px;
+}
+
+.view-price-section p {
+    color:#999;
+    font-size:11px;
+    margin-top:10px;
+}
+
+.view-stock {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12px;
+    color:#16854c;
+    margin:18px 0;
+}
+
+.stock-indicator {
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    background:#18a45b;
+}
+
+/* VARIATIONS */
+
+.view-option-section {
+    margin:22px 0;
+}
+
+.view-option-title {
+    font-size:13px;
+    font-weight:700;
+    margin-bottom:12px;
+}
+
+.variant-options {
+    display:flex;
+    flex-wrap:wrap;
+    gap:9px;
+}
+
+.variant-option {
+    min-width:45px;
+    min-height:38px;
+    padding:8px 13px;
+    border:1px solid #e3e5e5;
+    border-radius:6px;
+    background:white;
+    font-size:12px;
+    color:#444;
+}
+
+.variant-option.selected {
+    border:1.5px solid var(--green);
+    color:var(--green);
+    background:#f2faf1;
+}
+
+.color-option {
+    width:36px;
+    height:36px;
+    padding:3px;
+    border:1px solid #ddd;
+    border-radius:50%;
+    background:white;
+}
+
+.color-option span {
+    display:block;
+    width:100%;
+    height:100%;
+    border-radius:50%;
+    border:1px solid rgba(0,0,0,.1);
+}
+
+.color-option.selected {
+    border:2px solid var(--green);
+    padding:3px;
+}
+
+.variant-note {
+    color:#999;
+    font-size:11px;
+    margin-top:9px;
+}
+
+/* QUANTITY */
+
+.quantity-control {
+    display:flex;
+    width:135px;
+    height:39px;
+    border:1px solid #ddd;
+    border-radius:6px;
+    overflow:hidden;
+}
+
+.quantity-control button {
+    width:38px;
+    background:#f6f7f7;
+    font-size:19px;
+}
+
+.quantity-control input {
+    width:59px;
+    border:0;
+    text-align:center;
+    outline:none;
+    font-size:13px;
+    font-weight:bold;
+}
+
+.view-total {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-top:1px solid #eee;
+    padding-top:18px;
+    margin-top:20px;
+    font-size:13px;
+}
+
+.view-total strong {
+    font-size:20px;
+}
+
+/* PURCHASE BUTTONS */
+
+.view-purchase-buttons {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-top:20px;
+}
+
+.view-add-cart,.view-buy-now {
+    height:49px;
+    border-radius:7px;
+    font-size:13px;
+    font-weight:bold;
+    transition:.2s;
+}
+
+.view-add-cart {
+    background:#eff8ed;
+    border:1px solid #d3e9cf;
+    color:var(--green);
+}
+
+.view-buy-now {
+    background:var(--green);
+    color:white;
+}
+
+.view-add-cart:hover {
+    background:var(--green);
+    color:white;
+}
+
+.view-buy-now:hover {
+    background:var(--green-dark);
+}
+
+.view-buy-now span {margin-left:8px}
+
+/* TRUST */
+
+.view-trust-features {
+    display:flex;
+    flex-wrap:wrap;
+    gap:15px;
+    padding:18px 0;
+    border-bottom:1px solid #eee;
+    color:#777;
+    font-size:11px;
+}
+
+.view-trust-features span {
+    color:#159b58;
+    font-weight:bold;
+    margin-right:4px;
+}
+
+/* SELLER */
+
+.product-seller-card {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    background:#f8f9f9;
+    border-radius:9px;
+    padding:15px;
+    margin-top:20px;
+}
+
+.seller-avatar {
+    width:43px;
+    height:43px;
+    border-radius:10px;
+    background:var(--green);
+    display:grid;
+    place-items:center;
+    color:white;
+    font-size:20px;
+    font-weight:bold;
+}
+
+.seller-description {
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+}
+
+.seller-description strong {font-size:12px}
+.seller-description span {font-size:10px;color:#888}
+
+.product-seller-card button {
+    background:none;
+    color:var(--green);
+    font-size:11px;
+    font-weight:bold;
+}
+
+/* EXTRA PRODUCT INFORMATION */
+
+.product-extra-information {
+    margin-top:65px;
+    background:white;
+    border-top:1px solid #eee;
+}
+
+.product-info-tabs {
+    display:flex;
+    gap:30px;
+    border-bottom:1px solid #eee;
+    overflow-x:auto;
+}
+
+.product-info-tab {
+    padding:17px 5px;
+    background:none;
+    color:#777;
+    font-size:13px;
+    white-space:nowrap;
+    border-bottom:2px solid transparent;
+}
+
+.product-info-tab.active {
+    color:var(--green);
+    border-color:var(--green);
+    font-weight:bold;
+}
+
+.product-tab-content {
+    padding:25px 5px;
+    min-height:130px;
+    color:#555;
+    font-size:13px;
+    line-height:1.9;
+}
+
+.specification-list {
+    max-width:750px;
+    border:1px solid #eee;
+    border-radius:8px;
+    overflow:hidden;
+}
+
+.specification-row {
+    display:grid;
+    grid-template-columns:180px 1fr;
+    border-bottom:1px solid #eee;
+}
+
+.specification-row:last-child {border:0}
+
+.specification-row span {
+    padding:12px;
+    font-size:12px;
+}
+
+.specification-row span:first-child {
+    background:#f7f8f8;
+    color:#777;
+}
+
+/* RELATED PRODUCTS */
+
+.related-products-section {
+    margin-top:35px;
+}
+
+.related-products-section h2 {
+    font-size:19px;
+}
+
+/* RESPONSIVE */
+
+@media(max-width:850px) {
+
+    .product-view-container {padding:0 17px 40px}
+
+    .product-view-layout {
+        grid-template-columns:1fr;
+        gap:25px;
+    }
+
+    .product-gallery {
+        position:relative;
+        top:0;
+    }
+
+    .product-view-image {height:420px}
+
+    .product-information h1 {font-size:23px}
+
+    .product-extra-information {margin-top:35px}
+}
+
+@media(max-width:500px) {
+
+    .product-view-container {padding:0 12px 100px}
+
+    .product-view-header {height:60px}
+
+    .view-brand {font-size:21px}
+
+    .view-back {font-size:12px}
+
+    .product-breadcrumb {
+        padding:13px 0;
+        font-size:10px;
+    }
+
+    .product-view-image {height:320px}
+
+    .product-information h1 {font-size:20px}
+
+    .view-current-price {font-size:27px}
+
+    .product-thumbnails {gap:8px}
+
+    .product-thumbnail {
+        width:65px;
+        height:65px;
+        min-width:65px;
+    }
+
+    .view-purchase-buttons {
+        grid-template-columns:1fr;
+        gap:9px;
+    }
+
+    .view-add-cart,.view-buy-now {height:48px}
+
+    .view-trust-features {gap:10px;font-size:10px}
+
+    .specification-row {grid-template-columns:115px 1fr}
+
+    .specification-row span {padding:10px;font-size:11px}
+
+    .product-info-tabs {gap:20px}
+}
 </style>
 </head>
 <body>
@@ -224,6 +879,243 @@ button,input{font:inherit}button{cursor:pointer;border:0}img{width:100%;display:
   <button class="nav-item" onclick="bottomNav('account',this)"><span class="nav-icon">♙</span>Account</button>
 </div></nav>
 <div class="toast" id="toast"></div>
+
+<!-- =========================================
+     MAKETHUB PROFESSIONAL PRODUCT VIEW
+========================================= -->
+
+<div class="product-view-overlay" id="productView">
+
+    <div class="product-view-container">
+
+        <!-- TOP NAVIGATION -->
+        <div class="product-view-header">
+
+            <button class="view-back" onclick="closeProductView()">
+                ← <span>Back to shopping</span>
+            </button>
+
+            <div class="view-brand">
+                Make<span>thub</span>
+            </div>
+
+            <button class="view-close" onclick="closeProductView()">
+                ✕
+            </button>
+
+        </div>
+
+        <!-- BREADCRUMB -->
+        <div class="product-breadcrumb" id="productBreadcrumb">
+            Home / Products / Product
+        </div>
+
+        <!-- MAIN PRODUCT CONTENT -->
+        <div class="product-view-layout">
+
+            <!-- LEFT: PRODUCT GALLERY -->
+            <div class="product-gallery">
+
+                <div class="product-gallery-main">
+
+                    <div class="product-view-image" id="productImageStage">
+
+                        <img id="mainProductImage" src="" alt="Product">
+
+                        <div class="zoom-indicator">
+                            <span>⌕</span> Click image to zoom
+                        </div>
+
+                    </div>
+
+                    <button class="gallery-arrow gallery-prev"
+                            onclick="changeProductImage(-1)">‹</button>
+
+                    <button class="gallery-arrow gallery-next"
+                            onclick="changeProductImage(1)">›</button>
+
+                    <button class="gallery-favorite"
+                            id="viewFavorite"
+                            onclick="toggleProductViewFavorite()">♡</button>
+
+                </div>
+
+                <!-- THUMBNAILS -->
+                <div class="product-thumbnails" id="productThumbnails"></div>
+
+                <div class="gallery-media-label">
+                    <span>PRODUCT MEDIA</span>
+                    <span>Photos & videos</span>
+                </div>
+
+            </div>
+
+            <!-- RIGHT: PRODUCT DETAILS -->
+            <div class="product-information">
+
+                <div class="product-seller-label">
+                    <span class="seller-online-dot"></span>
+                    <span id="productSeller">Makethub Marketplace</span>
+                </div>
+
+                <h1 id="viewProductTitle"></h1>
+
+                <div class="product-meta">
+
+                    <span class="view-rating">★★★★★</span>
+
+                    <span id="viewReviews">0 reviews</span>
+
+                    <span class="meta-divider"></span>
+
+                    <span id="viewSold">Available</span>
+
+                </div>
+
+                <div class="view-price-section">
+
+                    <div class="view-current-price" id="viewProductPrice"></div>
+
+                    <div class="view-old-price" id="viewOldPrice"></div>
+
+                    <div class="view-discount" id="viewDiscount"></div>
+
+                    <p>Prices are displayed in Kenyan Shillings.</p>
+
+                </div>
+
+                <!-- AVAILABILITY -->
+                <div class="view-stock">
+                    <span class="stock-indicator"></span>
+                    <span id="viewStockText">Availability subject to confirmation</span>
+                </div>
+
+                <!-- VARIATIONS -->
+                <div id="productVariants"></div>
+
+                <!-- QUANTITY -->
+                <div class="view-option-section">
+
+                    <div class="view-option-title">Quantity</div>
+
+                    <div class="quantity-control">
+
+                        <button onclick="changeViewQuantity(-1)">−</button>
+
+                        <input type="number"
+                               id="viewQuantity"
+                               value="1"
+                               min="1"
+                               max="99">
+
+                        <button onclick="changeViewQuantity(1)">+</button>
+
+                    </div>
+
+                </div>
+
+                <!-- TOTAL -->
+                <div class="view-total">
+                    <span>Estimated total</span>
+                    <strong id="viewTotalPrice"></strong>
+                </div>
+
+                <!-- PURCHASE BUTTONS -->
+                <div class="view-purchase-buttons">
+
+                    <button class="view-add-cart" onclick="viewAddToCart()">
+                        <span>🛒</span> Add to Cart
+                    </button>
+
+                    <button class="view-buy-now" onclick="viewBuyNow()">
+                        Buy Now
+                        <span>→</span>
+                    </button>
+
+                </div>
+
+                <div class="view-trust-features">
+
+                    <div>
+                        <span>✓</span>
+                        Secure shopping
+                    </div>
+
+                    <div>
+                        <span>✓</span>
+                        Seller information
+                    </div>
+
+                    <div>
+                        <span>✓</span>
+                        Order support
+                    </div>
+
+                </div>
+
+                <!-- SELLER INFORMATION -->
+                <div class="product-seller-card">
+
+                    <div class="seller-avatar">M</div>
+
+                    <div class="seller-description">
+
+                        <strong id="viewSellerName">Marketplace Seller</strong>
+
+                        <span>Makethub Marketplace</span>
+
+                    </div>
+
+                    <button onclick="showToast('Seller profile coming soon')">
+                        Visit Shop →
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- PRODUCT INFORMATION TABS -->
+        <div class="product-extra-information">
+
+            <div class="product-info-tabs">
+
+                <button class="product-info-tab active"
+                        onclick="showProductTab('description',this)">
+                    Description
+                </button>
+
+                <button class="product-info-tab"
+                        onclick="showProductTab('specifications',this)">
+                    Specifications
+                </button>
+
+                <button class="product-info-tab"
+                        onclick="showProductTab('reviews',this)">
+                    Reviews
+                </button>
+
+            </div>
+
+            <div class="product-tab-content" id="productTabContent"></div>
+
+        </div>
+
+        <!-- RELATED PRODUCTS -->
+        <div class="related-products-section">
+
+            <div class="section-heading">
+                <h2>You may also like</h2>
+            </div>
+
+            <div class="product-grid" id="relatedProductsGrid"></div>
+
+        </div>
+
+    </div>
+
+</div>
 
 <script>
 /* SAMPLE MARKETPLACE DATA — replace these arrays with your PHP/database data later. */
@@ -336,11 +1228,67 @@ function renderListings(){
  if(currentTab==="services")renderServices(filtered);
  if(currentTab==="realestate")renderProperties(filtered);
 }
+
 function renderProducts(items){
+
  $("listingGrid").innerHTML=items.map(item=>{
-  const discount=item.old?Math.round((1-item.price/item.old)*100):0;
-  return `<div class="product-card"><div class="product-image"><img src="${item.image}" alt="${item.title}">${discount?`<span class="discount">-${discount}%</span>`:""}<button class="favorite" onclick="toggleFavorite(this)">♡</button></div><div class="product-info"><div class="product-title">${item.title}</div><div class="product-price">${money(item.price)} ${item.old?`<span class="old-price">${money(item.old)}</span>`:""}</div><div class="rating">★★★★★ <span>(${item.reviews||0})</span></div><div class="delivery">✓ ${item.delivery||"Available"}</div><button class="add-cart" onclick="addToCart('${item.title.replace(/'/g,"\\'")}')">+ Add to Cart</button></div></div>`;
+
+  const discount=item.old
+      ?Math.round((1-item.price/item.old)*100):0;
+
+  const index=marketplace.products.listings.indexOf(item);
+
+  return `
+
+   <div class="product-card"
+        onclick="openProductView(${index})">
+
+    <div class="product-image">
+
+     <img src="${item.image}" alt="${item.title}">
+
+     ${discount?`<span class="discount">-${discount}%</span>`:""}
+
+     <button class="favorite"
+        onclick="event.stopPropagation();toggleFavorite(this)">♡</button>
+
+    </div>
+
+    <div class="product-info">
+
+     <div class="product-title">${item.title}</div>
+
+     <div class="product-price">
+
+      ${money(item.price)}
+
+      ${item.old?`<span class="old-price">${money(item.old)}</span>`:""}
+
+     </div>
+
+     <div class="rating">
+      ★★★★★ <span>(${item.reviews||0})</span>
+     </div>
+
+     <div class="delivery">
+      ✓ ${item.delivery||"Available"}
+     </div>
+
+     <button class="add-cart"
+       onclick="event.stopPropagation();addToCart('${item.title.replace(/'/g,"\\'")}')">
+
+       + Add to Cart
+
+     </button>
+
+    </div>
+
+   </div>
+
+  `;
+
  }).join("");
+
 }
 function renderServices(items){
  $("listingGrid").innerHTML=items.map(item=>`<div class="service-card"><img src="${item.image}" alt="${item.title}"><div class="service-icon">🛠️</div><h3>${item.title}</h3><p>${item.description||"Professional service available for booking."}</p><div class="service-price">From ${money(item.price)}</div><div class="service-rating">★★★★★ (${item.reviews||0})</div><button class="add-cart" style="margin-top:12px" onclick="showToast('Service selected: ${item.title.replace(/'/g,"\\'")}')">View Service</button></div>`).join("");
@@ -396,6 +1344,714 @@ function scrollToListings(){$("listingSection").scrollIntoView({behavior:"smooth
 let countdown=8*3600+24*60+45;
 function updateCountdown(){if(countdown<=0)countdown=8*3600;const h=Math.floor(countdown/3600),m=Math.floor((countdown%3600)/60),s=countdown%60;$("hours").textContent=String(h).padStart(2,"0");$("minutes").textContent=String(m).padStart(2,"0");$("seconds").textContent=String(s).padStart(2,"0");countdown--}
 setInterval(updateCountdown,1000);
+
+
+/* =========================================
+   MAKETHUB PRODUCT VIEW ENGINE
+========================================= */
+
+let activeProduct = null;
+let activeProductImages = [];
+let activeImageIndex = 0;
+let selectedProductVariants = {};
+let selectedProductTab = "description";
+let viewQuantity = 1;
+
+/*
+ Add detailed product information here.
+ In production, these properties should come
+ from your PHP/database product records.
+*/
+
+const productDetails = {
+
+    "Premium Wireless Bluetooth Headphones": {
+
+        seller: "Tech Haven Electronics",
+
+        images: [
+            "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1000&q=90",
+            "https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=1000&q=90",
+            "https://images.unsplash.com/photo-1484704849700-f032a568e944?auto=format&fit=crop&w=1000&q=90"
+        ],
+
+        videos: [],
+
+        colors: [
+            {name:"Black",value:"#171717"},
+            {name:"White",value:"#f5f5f5"},
+            {name:"Blue",value:"#315caa"}
+        ],
+
+        sizes: [],
+
+        variations: [
+            {
+                name:"Connectivity",
+                values:["Bluetooth","Wired"]
+            }
+        ],
+
+        description:
+            "Enjoy your music with these premium wireless headphones. Designed for comfortable everyday listening.",
+
+        specifications: {
+            "Product type":"Wireless Headphones",
+            "Connectivity":"Bluetooth",
+            "Usage":"Music and calls",
+            "Category":"Electronics",
+            "Availability":"Contact seller for confirmation"
+        }
+    }
+
+};
+
+function getProductDetails(item) {
+
+    return productDetails[item.title] || {
+
+        seller:"Makethub Seller",
+
+        images:item.gallery || [item.image],
+
+        videos:item.videos || [],
+
+        colors:item.colors || [],
+
+        sizes:item.sizes || [],
+
+        variations:item.variations || [],
+
+        description:item.description ||
+            "Contact the seller for additional product information.",
+
+        specifications:item.specifications || {
+            "Product":item.title,
+            "Category":item.category || "General",
+            "Availability":"Contact seller for confirmation"
+        }
+
+    };
+}
+
+/* OPEN PRODUCT VIEW */
+
+function openProductView(index) {
+
+    const item = marketplace.products.listings[index];
+
+    if (!item) return;
+
+    activeProduct = item;
+
+    const details = getProductDetails(item);
+
+    activeProductImages = details.images || [item.image];
+
+    activeImageIndex = 0;
+
+    selectedProductVariants = {};
+
+    viewQuantity = 1;
+
+    $("viewQuantity").value = 1;
+
+    $("productView").classList.add("active");
+
+    document.body.style.overflow = "hidden";
+
+    $("viewProductTitle").textContent = item.title;
+
+    $("viewProductPrice").textContent = money(item.price);
+
+    $("viewOldPrice").textContent =
+        item.old ? money(item.old) : "";
+
+    $("viewDiscount").textContent =
+        item.old
+        ? Math.round((1-item.price/item.old)*100)+"% OFF"
+        : "";
+
+    $("viewReviews").textContent =
+        (item.reviews || 0)+" reviews";
+
+    $("viewSold").textContent =
+        item.sold ? item.sold+" sold" : "Marketplace listing";
+
+    $("productSeller").textContent = details.seller;
+
+    $("viewSellerName").textContent = details.seller;
+
+    $("viewStockText").textContent =
+        item.stockQuantity !== undefined
+        ? item.stockQuantity > 0
+            ? item.stockQuantity+" available"
+            : "Currently out of stock"
+        : "Confirm availability with seller";
+
+    $("productBreadcrumb").textContent =
+        "Home / Products / "+(item.category || "General");
+
+    renderProductGallery(details);
+
+    renderProductVariants(details);
+
+    updateViewTotal();
+
+    showProductTab("description");
+
+    renderRelatedProducts(item);
+
+}
+
+/* CLOSE PRODUCT VIEW */
+
+function closeProductView() {
+
+    $("productView").classList.remove("active");
+
+    document.body.style.overflow = "";
+
+    resetProductZoom();
+
+}
+
+/* GALLERY */
+
+function renderProductGallery(details) {
+
+    const thumbnails = $("productThumbnails");
+
+    let media = [
+        ...(details.images || []).map((src,index)=>({
+            type:"image",
+            src:src,
+            index:index
+        })),
+
+        ...(details.videos || []).map((video,index)=>({
+            type:"video",
+            src:video,
+            index:index
+        }))
+    ];
+
+    thumbnails.innerHTML = media.map((item,index)=>`
+
+        <button class="product-thumbnail ${index===0?"active":""} ${item.type==="video"?"video-thumb":""}"
+            onclick="selectGalleryMedia(${index})">
+
+            <img src="${item.type==="image"
+                ? item.src
+                : 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&w=150&q=80'}">
+
+        </button>
+
+    `).join("");
+
+    window.productGalleryMedia = media;
+
+    selectGalleryMedia(0);
+
+}
+
+function selectGalleryMedia(index) {
+
+    const media = window.productGalleryMedia || [];
+
+    if (!media[index]) return;
+
+    activeImageIndex = index;
+
+    const selected = media[index];
+
+    resetProductZoom();
+
+    if (selected.type === "image") {
+
+        $("productImageStage").innerHTML = `
+            <img id="mainProductImage" src="${selected.src}" alt="Product image">
+
+            <div class="zoom-indicator">
+                <span>⌕</span> Click image to zoom
+            </div>
+        `;
+
+        initializeProductZoom();
+
+    } else {
+
+        $("productImageStage").innerHTML = `
+            <video controls autoplay playsinline
+                style="width:100%;height:100%;object-fit:contain;background:#111">
+
+                <source src="${selected.src}" type="video/mp4">
+
+                Your browser does not support video.
+
+            </video>
+        `;
+
+    }
+
+    document.querySelectorAll(".product-thumbnail").forEach((thumb,i)=>{
+        thumb.classList.toggle("active",i===index);
+    });
+
+}
+
+function changeProductImage(direction) {
+
+    const media = window.productGalleryMedia || [];
+
+    if (!media.length) return;
+
+    let next = activeImageIndex + direction;
+
+    if (next < 0) next = media.length-1;
+
+    if (next >= media.length) next = 0;
+
+    selectGalleryMedia(next);
+
+}
+
+/* AUTOMATIC IMAGE ZOOM */
+
+function initializeProductZoom() {
+
+    const stage = $("productImageStage");
+
+    const image = $("mainProductImage");
+
+    if (!stage || !image) return;
+
+    stage.onclick = function(e) {
+
+        if (e.target.closest(".zoom-indicator")) return;
+
+        stage.classList.toggle("zoomed");
+
+        if (stage.classList.contains("zoomed")) {
+
+            updateZoomPosition(e);
+
+        }
+
+    };
+
+    stage.onmousemove = function(e) {
+
+        if (!stage.classList.contains("zoomed")) return;
+
+        updateZoomPosition(e);
+
+    };
+
+}
+
+function updateZoomPosition(e) {
+
+    const stage = $("productImageStage");
+
+    const image = $("mainProductImage");
+
+    if (!stage || !image) return;
+
+    const rect = stage.getBoundingClientRect();
+
+    const x = ((e.clientX-rect.left)/rect.width)*100;
+
+    const y = ((e.clientY-rect.top)/rect.height)*100;
+
+    image.style.transformOrigin =
+        Math.max(0,Math.min(100,x))+"% "+
+        Math.max(0,Math.min(100,y))+"%";
+
+}
+
+function resetProductZoom() {
+
+    const stage = $("productImageStage");
+
+    if (stage) stage.classList.remove("zoomed");
+
+}
+
+/* PRODUCT VARIATIONS */
+
+function renderProductVariants(details) {
+
+    const container = $("productVariants");
+
+    let html = "";
+
+    if (details.colors && details.colors.length) {
+
+        html += `
+            <div class="view-option-section">
+
+                <div class="view-option-title">
+                    Colour: <span id="selectedColorName"></span>
+                </div>
+
+                <div class="variant-options">
+
+                    ${details.colors.map((color,index)=>`
+
+                        <button class="color-option ${index===0?"selected":""}"
+                            title="${color.name}"
+                            onclick="selectProductColor(${index})">
+
+                            <span style="background:${color.value}"></span>
+
+                        </button>
+
+                    `).join("")}
+
+                </div>
+
+            </div>
+        `;
+
+        selectedProductVariants.color = details.colors[0].name;
+
+    }
+
+    if (details.sizes && details.sizes.length) {
+
+        html += `
+            <div class="view-option-section">
+
+                <div class="view-option-title">Select size</div>
+
+                <div class="variant-options">
+
+                    ${details.sizes.map((size,index)=>`
+
+                        <button class="variant-option ${index===0?"selected":""}"
+                            onclick="selectProductOption(this,'size','${size}')">
+
+                            ${size}
+
+                        </button>
+
+                    `).join("")}
+
+                </div>
+
+            </div>
+        `;
+
+        selectedProductVariants.size = details.sizes[0];
+
+    }
+
+    (details.variations || []).forEach(variation=>{
+
+        html += `
+            <div class="view-option-section">
+
+                <div class="view-option-title">
+                    ${variation.name}
+                </div>
+
+                <div class="variant-options">
+
+                    ${variation.values.map((value,index)=>`
+
+                        <button class="variant-option ${index===0?"selected":""}"
+                            onclick="selectProductOption(this,'${variation.name}','${value}')">
+
+                            ${value}
+
+                        </button>
+
+                    `).join("")}
+
+                </div>
+
+            </div>
+        `;
+
+        selectedProductVariants[variation.name] =
+            variation.values[0];
+
+    });
+
+    container.innerHTML = html;
+
+    if (details.colors.length) {
+        $("selectedColorName").textContent =
+            details.colors[0].name;
+    }
+
+}
+
+function selectProductColor(index) {
+
+    const details = getProductDetails(activeProduct);
+
+    const color = details.colors[index];
+
+    if (!color) return;
+
+    selectedProductVariants.color = color.name;
+
+    document.querySelectorAll(".color-option").forEach((button,i)=>{
+        button.classList.toggle("selected",i===index);
+    });
+
+    $("selectedColorName").textContent = color.name;
+
+}
+
+function selectProductOption(button,name,value) {
+
+    const parent = button.parentElement;
+
+    parent.querySelectorAll(".variant-option").forEach(option=>{
+        option.classList.remove("selected");
+    });
+
+    button.classList.add("selected");
+
+    selectedProductVariants[name] = value;
+
+}
+
+/* QUANTITY */
+
+function changeViewQuantity(amount) {
+
+    viewQuantity = Math.max(
+        1,
+        Math.min(99,viewQuantity+amount)
+    );
+
+    $("viewQuantity").value = viewQuantity;
+
+    updateViewTotal();
+
+}
+
+$("viewQuantity").addEventListener("input",function(){
+
+    viewQuantity = Math.max(
+        1,
+        Math.min(99,parseInt(this.value)||1)
+    );
+
+    this.value = viewQuantity;
+
+    updateViewTotal();
+
+});
+
+function updateViewTotal() {
+
+    if (!activeProduct) return;
+
+    $("viewTotalPrice").textContent =
+        money(activeProduct.price*viewQuantity);
+
+}
+
+/* PRODUCT TABS */
+
+function showProductTab(tab,button) {
+
+    selectedProductTab = tab;
+
+    document.querySelectorAll(".product-info-tab").forEach(item=>{
+        item.classList.remove("active");
+    });
+
+    if (button) {
+
+        button.classList.add("active");
+
+    } else {
+
+        document.querySelectorAll(".product-info-tab")[0]
+            .classList.add("active");
+
+    }
+
+    const details = getProductDetails(activeProduct);
+
+    let html = "";
+
+    if (tab==="description") {
+
+        html = `
+            <h3>Product description</h3>
+            <p>${details.description}</p>
+        `;
+
+    }
+
+    if (tab==="specifications") {
+
+        html = `
+            <h3>Product specifications</h3>
+
+            <div class="specification-list">
+
+                ${Object.entries(details.specifications).map(([key,value])=>`
+
+                    <div class="specification-row">
+                        <span>${key}</span>
+                        <span>${value}</span>
+                    </div>
+
+                `).join("")}
+
+            </div>
+        `;
+
+    }
+
+    if (tab==="reviews") {
+
+        html = `
+            <h3>Customer reviews</h3>
+
+            <p>Customer reviews and verified purchase feedback
+            will appear here.</p>
+        `;
+
+    }
+
+    $("productTabContent").innerHTML = html;
+
+    if (button) {
+
+        button.parentElement.querySelectorAll("button").forEach(btn=>{
+            btn.classList.remove("active");
+        });
+
+        button.classList.add("active");
+
+    }
+
+}
+
+/* ADD TO CART */
+
+function viewAddToCart() {
+
+    if (!activeProduct) return;
+
+    const product = activeProduct;
+
+    const details = getProductDetails(product);
+
+    const cartItem = {
+
+        product:product.title,
+
+        price:product.price,
+
+        quantity:viewQuantity,
+
+        image:product.image,
+
+        variants:{...selectedProductVariants}
+
+    };
+
+    let savedCart = JSON.parse(
+        localStorage.getItem("makethubCart") || "[]"
+    );
+
+    savedCart.push(cartItem);
+
+    localStorage.setItem(
+        "makethubCart",
+        JSON.stringify(savedCart)
+    );
+
+    cart += viewQuantity;
+
+    $("cartCount").textContent = cart;
+
+    $("cartCount").style.display = "block";
+
+    showToast("Product added to your cart");
+
+}
+
+/* BUY NOW */
+
+function viewBuyNow() {
+
+    if (!activeProduct) return;
+
+    viewAddToCart();
+
+    /*
+      Connect this URL to your actual Makethub checkout page.
+      Update it when your checkout route is ready.
+    */
+
+    const checkoutURL = "checkout.php";
+
+    window.location.href = checkoutURL;
+
+}
+
+/* RELATED PRODUCTS */
+
+function renderRelatedProducts(current) {
+
+    const related = marketplace.products.listings
+        .filter(item=>item!==current)
+        .slice(0,5);
+
+    $("relatedProductsGrid").innerHTML = related.map(item=>`
+
+        <div class="product-card"
+             onclick="openProductView(${marketplace.products.listings.indexOf(item)})">
+
+            <div class="product-image">
+
+                <img src="${item.image}" alt="${item.title}">
+
+            </div>
+
+            <div class="product-info">
+
+                <div class="product-title">${item.title}</div>
+
+                <div class="product-price">${money(item.price)}</div>
+
+                <button class="add-cart"
+                    onclick="event.stopPropagation();addToCart('${item.title.replace(/'/g,"\\'")}')">
+
+                    + Add to Cart
+
+                </button>
+
+            </div>
+
+        </div>
+
+    `).join("");
+
+}
+
+/* PRODUCT VIEW FAVORITE */
+
+function toggleProductViewFavorite() {
+
+    $("viewFavorite").classList.toggle("active");
+
+    $("viewFavorite").textContent =
+        $("viewFavorite").classList.contains("active")
+        ? "♥" : "♡";
+
+}
 renderPage();updateCountdown();
 </script>
 </body>

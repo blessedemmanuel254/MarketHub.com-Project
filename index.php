@@ -31,7 +31,50 @@
 
 <body>
   <div class="container">
+    <div class="cart-container" id="cart-container">
+      <div class="cartTop">
+        <h1>My&nbsp;Cart</h1>
+        <i class="fa-solid fa-xmark" onclick="toggleCartBar()"></i>
+      </div>
+      <div class="inner-cart-container">
+        <div class="cart-items" id="cartItems">
+        </div>
+        <div id="emptyCartMessage" class="empty-cart">
+          🛒 Your cart is empty
+        </div>
 
+        <div class="cart-summary">
+          <h1>Cart Summary</h1>
+          <div class="summary-row">
+            <span>Subtotal</span>
+            <span id="subtotal">KES 0</span>
+          </div>
+
+          <div class="summary-row">
+            <span>Delivery</span>
+            <span>KES 0</span>
+          </div>
+
+          <div class="summary-row">
+            <span>Discount</span>
+            <span>KES 0</span>
+          </div>
+
+          <div class="summary-row">
+            <span>Makethub Points</span>
+            <span>KES 0</span>
+          </div>
+
+          <div class="summary-row summary-total">
+            <span>Total</span>
+            <span id="total">KES 0</span>
+          </div>
+
+          <button class="checkout-btn" onclick="proceedFromCart()">Proceed&nbsp;to&nbsp;Payment</button>
+        </div>
+      </div>
+    </div>
+    <div class="cartOverlay" onclick="toggleCartBar()" id="cartOverlay"></div>
 
 <!-- HEADER -->
 <header class="header-M">
@@ -56,8 +99,8 @@
                 Signup / Login
             </a>
 
-            <button class="header-action" onclick="showToast('Your cart')">
-                <i class="fa-brands fa-opencart"></i>
+            <button class="header-action" onclick="toggleCartBar()">
+                <i class="fa-solid fa-cart-arrow-down"></i>
                 Cart
                 <span class="cart-count" id="cartCount">0</span>
             </button>
@@ -175,8 +218,10 @@
             <i class="fa-solid fa-comments"></i>Messages
         </button>
 
-        <button class="nav-item" onclick="bottomNav('cart',this)">
-            <i class="fa-brands fa-opencart"></i>Cart
+        <button class="nav-item" onclick="bottomNav('cart',this), toggleCartBar()">
+            <i class="fa-solid fa-cart-arrow-down"></i>
+            Cart
+            <span class="cart-count" id="cartCount">0</span>
         </button>
 
         <a href="/login" class="nav-item" onclick="bottomNav('account',this)">
@@ -198,6 +243,335 @@
 
 <div class="toast" id="toast"></div>
 
+<!-- =========================================
+     MAKETHUB PROFESSIONAL PRODUCT VIEW
+========================================= -->
+
+<div class="product-view-overlay" id="productView">
+
+    <div class="product-view-container">
+
+        <!-- TOP NAVIGATION -->
+        <div class="product-view-header">
+
+            <div class="view-brand">
+                Product View
+            </div>
+
+            <button class="view-close" onclick="closeProductView()">
+                ✕
+            </button>
+
+        </div>
+
+        <!-- BREADCRUMB -->
+        <div class="product-breadcrumb" id="productBreadcrumb">
+            Home / Products / Product
+        </div>
+
+        <!-- MAIN PRODUCT CONTENT -->
+        <div class="product-view-layout">
+
+            <!-- LEFT: PRODUCT GALLERY -->
+            <div class="product-gallery">
+
+                <div class="product-gallery-main">
+
+                    <!-- Vertical thumbnail rail (desktop) -->
+                    <div class="product-thumbnail-rail" id="productThumbnailRail">
+                        <button class="thumbnail-rail-arrow thumbnail-rail-up"
+                                id="thumbnailRailUp" type="button"
+                                onclick="scrollProductThumbnails(-1)"
+                                aria-label="Scroll thumbnails up">
+                            <i class="fa-solid fa-chevron-up"></i>
+                        </button>
+
+                        <div class="product-thumbnails" id="productThumbnails"></div>
+
+                        <button class="thumbnail-rail-arrow thumbnail-rail-down"
+                                id="thumbnailRailDown" type="button"
+                                onclick="scrollProductThumbnails(1)"
+                                aria-label="Scroll thumbnails down">
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </button>
+                    </div>
+
+                    <!-- Main image and navigation -->
+                    <div class="product-gallery-stage-wrap">
+                        <div class="product-view-image" id="productImageStage">
+                            <img id="mainProductImage" src="" alt="Product">
+                        </div>
+
+                        <button class="gallery-arrow gallery-prev"
+                                id="galleryPrev" type="button"
+                                onclick="changeProductImage(-1)"
+                                aria-label="Previous product image">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+
+                        <button class="gallery-arrow gallery-next"
+                                id="galleryNext" type="button"
+                                onclick="changeProductImage(1)"
+                                aria-label="Next product image">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+
+                    <!-- Desktop hover magnification window -->
+                    <div class="product-zoom-preview" id="productZoomPreview"
+                         aria-hidden="true"></div>
+                </div>
+
+                <div class="gallery-media-label">
+                    <span>PRODUCT MEDIA</span>
+                    <span>Photos & videos</span>
+                </div>
+
+            </div>
+
+            <!-- RIGHT: PRODUCT DETAILS -->
+            <div class="product-information">
+
+                <h1 id="viewProductTitle"></h1><!-- 
+
+                <div class="product-meta">
+
+                    <span class="view-rating">★★★★★</span>
+
+                    <span id="viewReviews">0 reviews</span>
+
+                    <span class="meta-divider"></span>
+
+                    <span id="viewSold">Available</span>
+
+                </div> -->
+
+                <div class="view-price-section">
+
+                    <div class="view-current-price" id="viewProductPrice"></div>
+
+                    <div class="view-old-price" id="viewOldPrice"></div>
+
+                    <div class="view-discount" id="viewDiscount"></div>
+
+                </div>
+
+                <!-- AVAILABILITY -->
+                <div class="view-stock">
+                    <span class="stock-indicator"></span>
+                    <span id="viewStockText">Availability subject to confirmation</span>
+                </div>
+
+                <!-- VARIATIONS -->
+                <div id="productVariants"></div>
+
+                <!-- QUANTITY -->
+                <div class="view-option-section">
+
+                    <div class="view-option-title">Quantity</div>
+
+                    <div class="quantity-control">
+
+                        <button onclick="changeViewQuantity(-1)">−</button>
+
+                        <input type="number"
+                               id="viewQuantity"
+                               value="1"
+                               min="1"
+                               max="99">
+
+                        <button onclick="changeViewQuantity(1)">+</button>
+
+                    </div>
+
+                </div>
+
+                <!-- TOTAL -->
+                <div class="view-total">
+                    <span>Estimated total</span>
+                    <strong id="viewTotalPrice"></strong>
+                </div>
+
+                <!-- PURCHASE BUTTONS -->
+                <div class="view-purchase-buttons">
+
+                    <button class="view-add-cart" onclick="viewAddToCart()">
+                        Add to Cart
+                    </button>
+
+                    <button class="view-buy-now" onclick="viewBuyNow()">
+                        Buy Now
+                        
+                    </button>
+
+                </div>
+
+                <!-- SELLER INFORMATION -->
+                <div class="product-seller-card">
+
+                    <div class="seller-avatar">M</div>
+
+                    <div class="seller-description">
+
+                        <strong id="viewSellerName">Marketplace Seller</strong>
+
+                        <span>Makethub Marketplace</span>
+
+                    </div>
+
+                    <button onclick="showToast('Seller profile coming soon')">
+                        Visit Store →
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- PRODUCT INFORMATION TABS -->
+        <div class="product-extra-information">
+
+            <div class="product-info-tabs">
+
+                <button class="product-info-tab active"
+                        onclick="showProductTab('description',this)">
+                    Description
+                </button>
+
+                <button class="product-info-tab"
+                        onclick="showProductTab('specifications',this)">
+                    Specifications
+                </button>
+
+                <button class="product-info-tab"
+                        onclick="showProductTab('reviews',this)">
+                    Reviews
+                </button>
+
+            </div>
+
+            <div class="product-tab-content" id="productTabContent"></div>
+
+        </div>
+
+        <!-- RELATED PRODUCTS -->
+        <div class="related-products-section">
+
+            <div class="section-heading">
+                <h2>You may also like</h2>
+            </div>
+
+            <div class="product-grid" id="relatedProductsGrid"></div>
+
+        </div>
+
+      <div class="order-container">
+
+        <!-- LEFT COLUMN -->
+        <div>
+        <!-- Shipping -->
+        <div class="card">
+          <div class="card-title">
+            Delivery Details
+
+            <?php if ($isLoggedIn): ?>
+              <a href="userProfile.php" class="update-btn">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Update
+              </a>
+            <?php endif; ?>
+          </div>
+
+          <?php if ($isLoggedIn): ?>
+
+            <div class="address-name">
+              <?= htmlspecialchars($formattedName) ?>:
+            </div>
+
+            <div class="address-text">
+              From <?= htmlspecialchars($user['address'] ?? '') ?>,
+              <?= htmlspecialchars($user['ward'] ?? '') ?> ward in
+              <?= htmlspecialchars($user['county'] ?? '') ?><br>
+              Contact: <?= htmlspecialchars($decodedPhone) ?>
+            </div>
+
+          <?php else: ?>
+
+            <div class="address-text" style="padding: 12px 0;">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              You are not logged in. Please
+              <a href="/index" style="color:#0f0f0f; font-weight:600;">
+                log in
+              </a>
+              to view or set delivery details!
+            </div>
+
+          <?php endif; ?>
+        </div>                 
+
+          <br>
+          
+          <br>
+
+          <!-- PRODUCTS BY SELLER -->
+          <div class="card">
+          </div>
+
+        </div>
+
+        <!-- RIGHT COLUMN -->
+        <div>
+          <div class="card">
+            <div class="card-title">Payment Summary</div>
+
+            <div class="summary-row">
+              <span>Items Total</span>
+              <span id="itemsTotal">KES 0.00</span>
+            </div>
+
+            <div class="summary-row">
+              <span>Delivery Fees</span>
+              <span>0</span>
+            </div>
+
+            <div class="summary-row">
+              <span>Promotions</span>
+              <span>0</span>
+            </div>
+
+            <div class="summary-row">
+              <span>Makethub Points</span>
+              <span>0</span>
+            </div>
+
+            <div class="summary-row total">
+              <span>Total</span>
+              <span id="finalTotal">KES 0.00</span>
+            </div>
+
+            <button id="payButton" class="place-order" onclick="placeOrder()">
+              Pay KES 0.00
+            </button>
+          </div>
+        </div>
+
+      </div>
+    
+        <footer class="mplc-footer">
+            <p>&copy; 2025/2026, makethub.com, All Rights Reserved.</p><br>
+            <p>
+                <a href="privacy.php">Privacy Policy</a> |
+                <a href="terms.php">Terms & Conditions</a> |
+                <a href="/contact">Contact Us</a>
+            </p>
+        </footer>
+    </div>
+
+</div>
+
+  <script src="assets/js/general.js" type="text/javascript" defer></script>
+  <script src="assets/js/cart.js" type="text/javascript" defer></script>
+  <script src="assets/js/marketDisplay.js" type="text/javascript" defer></script>
 <script>
 
 /* =========================================================
@@ -536,6 +910,7 @@ let searchHistory=JSON.parse(localStorage.getItem("makethubSearchHistory")||"[]"
 
 const data = () => marketplace[currentTab];
 const $=id=>document.getElementById(id);
+const money=value=>"KSh "+Number(value).toLocaleString();
 
 /* =========================================================
    RENDER PAGE
@@ -698,45 +1073,52 @@ function renderListings() {
    PRODUCT CARDS
 ========================================================= */
 
-function renderProducts(items) {
 
-    document.getElementById("listingGrid").innerHTML =
-        items.map((item, index) => {
+function renderProducts(items){
 
-            return `
-                <div class="product-card">
+ $("listingGrid").innerHTML=items.map(item=>{
 
-                    <div class="product-image">
-                        <img src="${item.image}" alt="${item.title}">
-                    </div>
+  const discount=item.old
+      ?Math.round((1-item.price/item.old)*100):0;
 
-                    <div class="product-info">
+  const index=marketplace.products.listings.indexOf(item);
 
-                        <div class="product-title">
-                            ${item.title}
-                        </div>
+  return `
 
-                        <div class="product-price">
-                            KSh ${Number(item.price).toLocaleString()}
+   <div class="product-card"
+        onclick="openProductView(${index})">
 
-                            ${item.old ? `
-                                <span class="old-price">
-                                    KSh ${Number(item.old).toLocaleString()}
-                                </span>
-                            ` : ""}
-                        </div>
+    <div class="product-image">
 
-                        <div class="delivery">
-                            ${item.delivery || "Available"} . <span>Sokoni ward</span>
-                        </div>
+     <img src="${item.image}" alt="${item.title}">
 
-                    </div>
+    </div>
 
-                </div>
-            `;
-        }).join("");
+    <div class="product-info">
+
+     <div class="product-title">${item.title}</div>
+
+     <div class="product-price">
+
+      ${money(item.price)}
+
+      ${item.old?`<span class="old-price">${money(item.old)}</span>`:""}
+
+     </div>
+
+    <div class="delivery">
+        ${item.delivery || "Available"} . <span>Sokoni ward</span>
+    </div>
+
+    </div>
+
+   </div>
+
+  `;
+
+ }).join("");
+
 }
-
 /* =========================================================
    SERVICE CARDS
 ========================================================= */
@@ -914,7 +1296,7 @@ function renderShops() {
 
                 <div class="shop-view">
 
-                    View Store →
+                    Visit Store →
 
                 </div>
 
@@ -926,28 +1308,6 @@ function renderShops() {
 }
 function showAllShops(){searchQuery="";$("searchInput").value="";$("clearSearch").style.display="none";renderShops();$("shopsSection").scrollIntoView({behavior:"smooth"})}
 function openShop(name){showToast(name+" store selected");}
-/* =========================================================
-   TAB SWITCHING
-========================================================= */
-
-document.querySelectorAll(".main-tab").forEach(button => {
-
-    button.addEventListener("click", () => {
-
-        document.querySelectorAll(".main-tab")
-            .forEach(tab => tab.classList.remove("active"));
-
-        button.classList.add("active");
-
-        currentTab = button.dataset.tab;
-        currentCategory = "All";
-        searchQuery = "";
-
-        document.getElementById("searchInput").value = "";
-
-        renderPage();
-    });
-});
 
 /* =========================================================
    SEARCH
@@ -1281,40 +1641,739 @@ function scrollToListings() {
         .scrollIntoView({ behavior: "smooth" });
 }
 
-/* =========================================================
-   COUNTDOWN
-========================================================= */
+/* =========================================
+   MAKETHUB PRODUCT VIEW ENGINE
+========================================= */
 
-let countdown = 8 * 3600 + 24 * 60 + 45;
+let activeProduct = null;
+let activeProductImages = [];
+let activeImageIndex = 0;
+let selectedProductVariants = {};
+let selectedProductTab = "description";
+let viewQuantity = 1;
 
-function updateCountdown() {
+/*
+ Add detailed product information here.
+ In production, these properties should come
+ from your PHP/database product records.
+*/
 
-    if (countdown <= 0) countdown = 8 * 3600;
+const productDetails = {
 
-    const h = Math.floor(countdown / 3600);
-    const m = Math.floor((countdown % 3600) / 60);
-    const s = countdown % 60;
+    "Premium Wireless Bluetooth Headphones": {
 
-    document.getElementById("hours").textContent =
-        String(h).padStart(2, "0");
+        seller: "Tech Haven Electronics",
 
-    document.getElementById("minutes").textContent =
-        String(m).padStart(2, "0");
+        images: [
+            "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1000&q=90",
+            "https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=1000&q=90",
+            "https://images.unsplash.com/photo-1484704849700-f032a568e944?auto=format&fit=crop&w=1000&q=90"
+        ],
 
-    document.getElementById("seconds").textContent =
-        String(s).padStart(2, "0");
+        videos: [],
 
-    countdown--;
+        colors: [
+            {name:"Black",value:"#171717"},
+            {name:"White",value:"#f5f5f5"},
+            {name:"Blue",value:"#315caa"}
+        ],
+
+        sizes: [],
+
+        variations: [
+            {
+                name:"Connectivity",
+                values:["Bluetooth","Wired"]
+            }
+        ],
+
+        description:
+            "Enjoy your music with these premium wireless headphones. Designed for comfortable everyday listening.",
+
+        specifications: {
+            "Product type":"Wireless Headphones",
+            "Connectivity":"Bluetooth",
+            "Usage":"Music and calls",
+            "Category":"Electronics",
+            "Availability":"Contact seller for confirmation"
+        }
+    }
+
+};
+
+function getProductDetails(item) {
+
+    return productDetails[item.title] || {
+
+        seller:"Makethub Seller",
+
+        images:item.gallery || [item.image],
+
+        videos:item.videos || [],
+
+        colors:item.colors || [],
+
+        sizes:item.sizes || [],
+
+        variations:item.variations || [],
+
+        description:item.description ||
+            "Contact the seller for additional product information.",
+
+        specifications:item.specifications || {
+            "Product":item.title,
+            "Category":item.category || "General",
+            "Availability":"Contact seller for confirmation"
+        }
+
+    };
 }
 
-setInterval(updateCountdown, 1000);
+/* OPEN PRODUCT VIEW */
 
+function openProductView(index) {
+
+    const item = marketplace.products.listings[index];
+
+    if (!item) return;
+
+    activeProduct = item;
+
+    const details = getProductDetails(item);
+
+    activeProductImages = details.images || [item.image];
+
+    activeImageIndex = 0;
+
+    selectedProductVariants = {};
+
+    viewQuantity = 1;
+
+    $("viewQuantity").value = 1;
+
+    $("productView").classList.add("active");
+
+    document.body.style.overflow = "hidden";
+
+    $("viewProductTitle").textContent = item.title;
+
+    $("viewProductPrice").textContent = money(item.price);
+
+    $("viewOldPrice").textContent =
+        item.old ? money(item.old) : "";
+
+    $("viewDiscount").textContent =
+        item.old
+        ? Math.round((1-item.price/item.old)*100)+"% OFF"
+        : "";
+
+    $("viewSellerName").textContent = details.seller;
+
+    $("viewStockText").textContent =
+        item.stockQuantity !== undefined
+        ? item.stockQuantity > 0
+            ? item.stockQuantity+" available"
+            : "Currently out of stock"
+        : "Confirm availability with seller";
+
+    $("productBreadcrumb").textContent =
+        "Home / Products / "+(item.category || "General");
+
+    renderProductGallery(details);
+
+    renderProductVariants(details);
+
+    updateViewTotal();
+
+    showProductTab("description");
+
+    renderRelatedProducts(item);
+
+}
+
+/* CLOSE PRODUCT VIEW */
+
+function closeProductView() {
+
+    $("productView").classList.remove("active");
+
+    document.body.style.overflow = "";
+
+    resetProductZoom();
+
+}
+
+/* GALLERY */
+
+function renderProductGallery(details) {
+    const thumbnails = $("productThumbnails");
+    const media = [
+        ...(details.images || []).filter(Boolean).map(src => ({type:"image",src})),
+        ...(details.videos || []).filter(Boolean).map(src => ({type:"video",src}))
+    ];
+
+    window.productGalleryMedia = media;
+    activeImageIndex = 0;
+
+    if (!media.length) {
+        thumbnails.innerHTML = "";
+        $("productImageStage").innerHTML = '<div class="gallery-no-media">No product image available</div>';
+        updateGalleryNavigation();
+        updateThumbnailRail();
+        return;
+    }
+
+    thumbnails.innerHTML = media.map((item,index)=>`
+        <button type="button"
+            class="product-thumbnail ${index===0?"active":""} ${item.type==="video"?"video-thumb":""}"
+            onclick="selectGalleryMedia(${index})"
+            onmouseenter="selectGalleryMedia(${index})"
+            aria-label="Show product media ${index+1}">
+            <img src="${item.type==="image" ? item.src : 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&w=150&q=80'}"
+                 alt="Product thumbnail ${index+1}">
+        </button>
+    `).join("");
+
+    selectGalleryMedia(0);
+    updateThumbnailRail();
+}
+
+function selectGalleryMedia(index) {
+    const media = window.productGalleryMedia || [];
+    if (!media[index]) return;
+
+    activeImageIndex = index;
+    const selected = media[index];
+    resetProductZoom();
+
+    if (selected.type === "image") {
+        $("productImageStage").innerHTML = `
+            <img id="mainProductImage" src="${selected.src}" alt="Product image" draggable="false">
+            <div class="product-zoom-lens" id="productZoomLens"></div>
+        `;
+        initializeProductZoom();
+    } else {
+        $("productImageStage").innerHTML = `
+            <video controls autoplay playsinline
+                style="width:100%;height:100%;object-fit:contain;background:#111">
+                <source src="${selected.src}" type="video/mp4">
+                Your browser does not support video.
+            </video>`;
+        $("productZoomPreview").style.display = "none";
+    }
+
+    document.querySelectorAll(".product-thumbnail").forEach((thumb,i) => {
+        thumb.classList.toggle("active",i===index);
+    });
+
+    updateGalleryNavigation();
+    updateThumbnailRail();
+
+    // Keep the selected thumbnail visible when the rail is scrollable.
+    const activeThumb = thumbnailsElement()?.children[index];
+    if (activeThumb && window.matchMedia("(min-width: 851px)").matches) {
+        const rail = $("productThumbnails");
+        const top = activeThumb.offsetTop;
+        const bottom = top + activeThumb.offsetHeight;
+        if (top < rail.scrollTop) rail.scrollTo({top,behavior:"smooth"});
+        else if (bottom > rail.scrollTop + rail.clientHeight) {
+            rail.scrollTo({top:bottom-rail.clientHeight,behavior:"smooth"});
+        }
+    }
+}
+
+function thumbnailsElement() {
+    return $("productThumbnails");
+}
+
+function updateGalleryNavigation() {
+    const count = (window.productGalleryMedia || []).length;
+    const hasMultiple = count > 1;
+    ["galleryPrev","galleryNext"].forEach(id => {
+        const button = $(id);
+        if (!button) return;
+        button.classList.toggle("is-hidden",!hasMultiple);
+        button.setAttribute("aria-hidden",String(!hasMultiple));
+        button.tabIndex = hasMultiple ? 0 : -1;
+    });
+}
+
+function updateThumbnailRail() {
+    const rail = $("productThumbnails");
+    const up = $("thumbnailRailUp");
+    const down = $("thumbnailRailDown");
+    if (!rail || !up || !down) return;
+
+    const canScroll = rail.scrollHeight > rail.clientHeight + 2;
+    const atTop = rail.scrollTop <= 2;
+    const atBottom = rail.scrollTop + rail.clientHeight >= rail.scrollHeight - 2;
+
+    up.classList.toggle("is-visible",canScroll && !atTop);
+    down.classList.toggle("is-visible",canScroll && !atBottom);
+    up.disabled = !canScroll || atTop;
+    down.disabled = !canScroll || atBottom;
+}
+
+function scrollProductThumbnails(direction) {
+    const rail = $("productThumbnails");
+    if (!rail) return;
+    rail.scrollBy({top:direction * Math.max(120,rail.clientHeight * 0.72),behavior:"smooth"});
+    window.setTimeout(updateThumbnailRail,220);
+}
+
+function changeProductImage(direction) {
+    const media = window.productGalleryMedia || [];
+    if (media.length <= 1) return;
+
+    let next = activeImageIndex + direction;
+    if (next < 0) next = media.length-1;
+    if (next >= media.length) next = 0;
+    selectGalleryMedia(next);
+}
+
+/* HOVER MAGNIFIER */
+function initializeProductZoom() {
+    const stage = $("productImageStage");
+    const image = $("mainProductImage");
+    const lens = $("productZoomLens");
+    const preview = $("productZoomPreview");
+
+    if (!stage || !image || !lens || !preview) return;
+
+    // Magnification is a desktop pointer interaction; mobile uses the arrows.
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (!finePointer) return;
+
+    const magnification = 2.6;
+    const lensSize = 112;
+
+    function moveLens(event) {
+        const rect = stage.getBoundingClientRect();
+        const x = Math.max(0,Math.min(rect.width,event.clientX-rect.left));
+        const y = Math.max(0,Math.min(rect.height,event.clientY-rect.top));
+        const half = lensSize/2;
+        const left = Math.max(0,Math.min(rect.width-lensSize,x-half));
+        const top = Math.max(0,Math.min(rect.height-lensSize,y-half));
+
+        lens.style.width = lensSize+"px";
+        lens.style.height = lensSize+"px";
+        lens.style.left = left+"px";
+        lens.style.top = top+"px";
+        lens.style.display = "block";
+
+        const imageRect = image.getBoundingClientRect();
+        const imageX = Math.max(0,Math.min(imageRect.width,x));
+        const imageY = Math.max(0,Math.min(imageRect.height,y));
+        const sourceX = imageX / imageRect.width * image.naturalWidth;
+        const sourceY = imageY / imageRect.height * image.naturalHeight;
+
+        preview.style.display = "block";
+        preview.style.backgroundImage = `url("${image.src}")`;
+        preview.style.backgroundSize =
+            `${image.naturalWidth*magnification}px ${image.naturalHeight*magnification}px`;
+        preview.style.backgroundPosition =
+            `${-(sourceX*magnification - preview.clientWidth/2)}px ${-(sourceY*magnification - preview.clientHeight/2)}px`;
+    }
+
+    stage.onmouseenter = () => {
+        stage.classList.add("magnifying");
+        preview.style.display = "block";
+    };
+    stage.onmousemove = moveLens;
+    stage.onmouseleave = () => {
+        stage.classList.remove("magnifying");
+        lens.style.display = "none";
+        preview.style.display = "none";
+    };
+}
+
+function resetProductZoom() {
+    const stage = $("productImageStage");
+    const preview = $("productZoomPreview");
+    if (stage) {
+        stage.classList.remove("zoomed","magnifying");
+        stage.onmouseenter = null;
+        stage.onmousemove = null;
+        stage.onmouseleave = null;
+    }
+    if (preview) preview.style.display = "none";
+}
+
+/* PRODUCT VARIATIONS */
+
+function renderProductVariants(details) {
+
+    const container = $("productVariants");
+
+    let html = "";
+
+    if (details.colors && details.colors.length) {
+
+        html += `
+            <div class="view-option-section">
+
+                <div class="view-option-title">
+                    Colour: <span id="selectedColorName"></span>
+                </div>
+
+                <div class="variant-options">
+
+                    ${details.colors.map((color,index)=>`
+
+                        <button class="color-option ${index===0?"selected":""}"
+                            title="${color.name}"
+                            onclick="selectProductColor(${index})">
+
+                            <span style="background:${color.value}"></span>
+
+                        </button>
+
+                    `).join("")}
+
+                </div>
+
+            </div>
+        `;
+
+        selectedProductVariants.color = details.colors[0].name;
+
+    }
+
+    if (details.sizes && details.sizes.length) {
+
+        html += `
+            <div class="view-option-section">
+
+                <div class="view-option-title">Select size</div>
+
+                <div class="variant-options">
+
+                    ${details.sizes.map((size,index)=>`
+
+                        <button class="variant-option ${index===0?"selected":""}"
+                            onclick="selectProductOption(this,'size','${size}')">
+
+                            ${size}
+
+                        </button>
+
+                    `).join("")}
+
+                </div>
+
+            </div>
+        `;
+
+        selectedProductVariants.size = details.sizes[0];
+
+    }
+
+    (details.variations || []).forEach(variation=>{
+
+        html += `
+            <div class="view-option-section">
+
+                <div class="view-option-title">
+                    ${variation.name}
+                </div>
+
+                <div class="variant-options">
+
+                    ${variation.values.map((value,index)=>`
+
+                        <button class="variant-option ${index===0?"selected":""}"
+                            onclick="selectProductOption(this,'${variation.name}','${value}')">
+
+                            ${value}
+
+                        </button>
+
+                    `).join("")}
+
+                </div>
+
+            </div>
+        `;
+
+        selectedProductVariants[variation.name] =
+            variation.values[0];
+
+    });
+
+    container.innerHTML = html;
+
+    if (details.colors.length) {
+        $("selectedColorName").textContent =
+            details.colors[0].name;
+    }
+
+}
+
+function selectProductColor(index) {
+
+    const details = getProductDetails(activeProduct);
+
+    const color = details.colors[index];
+
+    if (!color) return;
+
+    selectedProductVariants.color = color.name;
+
+    document.querySelectorAll(".color-option").forEach((button,i)=>{
+        button.classList.toggle("selected",i===index);
+    });
+
+    $("selectedColorName").textContent = color.name;
+
+}
+
+function selectProductOption(button,name,value) {
+
+    const parent = button.parentElement;
+
+    parent.querySelectorAll(".variant-option").forEach(option=>{
+        option.classList.remove("selected");
+    });
+
+    button.classList.add("selected");
+
+    selectedProductVariants[name] = value;
+
+}
+
+/* QUANTITY */
+
+function changeViewQuantity(amount) {
+
+    viewQuantity = Math.max(
+        1,
+        Math.min(99,viewQuantity+amount)
+    );
+
+    $("viewQuantity").value = viewQuantity;
+
+    updateViewTotal();
+
+}
+
+$("viewQuantity").addEventListener("input",function(){
+
+    viewQuantity = Math.max(
+        1,
+        Math.min(99,parseInt(this.value)||1)
+    );
+
+    this.value = viewQuantity;
+
+    updateViewTotal();
+
+});
+
+function updateViewTotal() {
+
+    if (!activeProduct) return;
+
+    $("viewTotalPrice").textContent =
+        money(activeProduct.price*viewQuantity);
+
+}
+
+/* PRODUCT TABS */
+
+function showProductTab(tab,button) {
+
+    selectedProductTab = tab;
+
+    document.querySelectorAll(".product-info-tab").forEach(item=>{
+        item.classList.remove("active");
+    });
+
+    if (button) {
+
+        button.classList.add("active");
+
+    } else {
+
+        document.querySelectorAll(".product-info-tab")[0]
+            .classList.add("active");
+
+    }
+
+    const details = getProductDetails(activeProduct);
+
+    let html = "";
+
+    if (tab==="description") {
+
+        html = `
+            <h3>Product description</h3>
+            <p>${details.description}</p>
+        `;
+
+    }
+
+    if (tab==="specifications") {
+
+        html = `
+            <h3>Product specifications</h3>
+
+            <div class="specification-list">
+
+                ${Object.entries(details.specifications).map(([key,value])=>`
+
+                    <div class="specification-row">
+                        <span>${key}</span>
+                        <span>${value}</span>
+                    </div>
+
+                `).join("")}
+
+            </div>
+        `;
+
+    }
+
+    if (tab==="reviews") {
+
+        html = `
+            <h3>Customer reviews</h3>
+
+            <p>Customer reviews and verified purchase feedback
+            will appear here.</p>
+        `;
+
+    }
+
+    $("productTabContent").innerHTML = html;
+
+    if (button) {
+
+        button.parentElement.querySelectorAll("button").forEach(btn=>{
+            btn.classList.remove("active");
+        });
+
+        button.classList.add("active");
+
+    }
+
+}
+
+/* ADD TO CART */
+
+function viewAddToCart() {
+
+    if (!activeProduct) return;
+
+    const product = activeProduct;
+
+    const details = getProductDetails(product);
+
+    const cartItem = {
+
+        product:product.title,
+
+        price:product.price,
+
+        quantity:viewQuantity,
+
+        image:product.image,
+
+        variants:{...selectedProductVariants}
+
+    };
+
+    let savedCart = JSON.parse(
+        localStorage.getItem("makethubCart") || "[]"
+    );
+
+    savedCart.push(cartItem);
+
+    localStorage.setItem(
+        "makethubCart",
+        JSON.stringify(savedCart)
+    );
+
+    cart += viewQuantity;
+
+    $("cartCount").textContent = cart;
+
+    $("cartCount").style.display = "block";
+
+    showToast("Product added to your cart");
+
+}
+
+/* BUY NOW */
+
+function viewBuyNow() {
+
+    if (!activeProduct) return;
+
+    viewAddToCart();
+
+    /*
+      Connect this URL to your actual Makethub checkout page.
+      Update it when your checkout route is ready.
+    */
+
+    const checkoutURL = "checkout.php";
+
+    window.location.href = checkoutURL;
+
+}
+
+/* RELATED PRODUCTS */
+
+function renderRelatedProducts(current) {
+
+    const related = marketplace.products.listings
+        .filter(item=>item!==current)
+        .slice(0,5);
+
+    $("relatedProductsGrid").innerHTML = related.map(item=>`
+
+        <div class="product-card"
+             onclick="openProductView(${marketplace.products.listings.indexOf(item)})">
+
+            <div class="product-image">
+
+                <img src="${item.image}" alt="${item.title}">
+
+            </div>
+
+            <div class="product-info">
+
+                <div class="product-title">${item.title}</div>
+
+                <div class="product-price">${money(item.price)}</div>
+
+            </div>
+
+        </div>
+
+    `).join("");
+
+}
+
+/* PRODUCT VIEW FAVORITE */
+
+function toggleProductViewFavorite() {
+
+    $("viewFavorite").classList.toggle("active");
+
+    $("viewFavorite").textContent =
+        $("viewFavorite").classList.contains("active")
+        ? "♥" : "♡";
+
+}
 /* =========================================================
    INITIALIZE
 ========================================================= */
 
 renderPage();
-updateCountdown();
+
+window.addEventListener("resize", updateThumbnailRail);
+$("productThumbnails").addEventListener("scroll", updateThumbnailRail, {passive:true});
 
 </script>
 

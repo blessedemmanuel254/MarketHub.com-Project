@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+  <title>MakeHub · Product representation</title>
+  <style>
+    /* ----- global reset & design tokens ----- */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    }
+
+    body {
+      background: #f4f6fb;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .card {
+      max-width: 1100px;
+      width: 100%;
+      background: #ffffff;
+      border-radius: 2rem;
+      box-shadow: 0 20px 40px -8px rgba(0, 20, 40, 0.15), 0 8px 20px -6px rgba(0, 0, 0, 0.05);
+      padding: 2.2rem 2rem;
+      transition: all 0.2s;
+    }
+
+    @media (max-width: 600px) {
+      body { padding: 1rem; }
+      .card { padding: 1.5rem 1.2rem; border-radius: 1.5rem; }
+    }
+
+    /* ----- typography ----- */
+    h1 {
+      font-size: 1.9rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #0b1c2e;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    h1 span {
+      background: #eef2ff;
+      color: #2a4eaa;
+      font-size: 1.3rem;
+      font-weight: 500;
+      padding: 0.2rem 0.9rem;
+      border-radius: 100px;
+      letter-spacing: -0.01em;
+    }
+
+    .subhead {
+      color: #5c6f87;
+      font-size: 0.95rem;
+      margin-top: 0.2rem;
+      margin-bottom: 2rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid #e7ecf3;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      background: #f0f4fa;
+      color: #2a4eaa;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 0.25rem 0.75rem;
+      border-radius: 30px;
+    }
+
+    /* ----- form grid ----- */
+    .product-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1.6rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.4rem 1.8rem;
+    }
+
+    @media (max-width: 680px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+        gap: 1.2rem;
+      }
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .field-group.full-width {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: #1e2e42;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      letter-spacing: -0.01em;
+    }
+
+    label .required {
+      color: #d14545;
+      font-size: 1rem;
+      line-height: 1;
+    }
+
+    label .hint {
+      font-weight: 400;
+      color: #6b7d94;
+      font-size: 0.78rem;
+      margin-left: auto;
+      background: #f2f5f9;
+      padding: 0.1rem 0.5rem;
+      border-radius: 20px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 0.8rem 1rem;
+      border: 1.5px solid #dbe2eb;
+      border-radius: 1rem;
+      background: #ffffff;
+      font-size: 0.95rem;
+      color: #152a3e;
+      transition: border 0.15s, box-shadow 0.15s;
+      outline: none;
+      appearance: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: #3d6ce0;
+      box-shadow: 0 0 0 4px rgba(61, 108, 224, 0.12);
+    }
+
+    input::placeholder, textarea::placeholder {
+      color: #9aafc2;
+      font-weight: 400;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 90px;
+    }
+
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7d94' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 1rem center;
+      background-size: 1.2rem;
+      cursor: pointer;
+    }
+
+    /* ----- representation cards (image / color / shape) ----- */
+    .representation-section {
+      background: #fafcff;
+      border-radius: 1.5rem;
+      padding: 1.5rem 1.4rem;
+      border: 1px solid #e7edf5;
+      margin-top: 0.4rem;
+    }
+
+    .representation-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #1e2e42;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .representation-title svg {
+      width: 1.2rem;
+      height: 1.2rem;
+      stroke: #3d6ce0;
+    }
+
+    .rep-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+      align-items: flex-start;
+    }
+
+    .rep-option {
+      flex: 1 1 160px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      background: #ffffff;
+      border-radius: 1.2rem;
+      padding: 1rem 1rem 1.2rem;
+      border: 1.5px solid #e3eaf2;
+      transition: all 0.15s;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.01);
+    }
+
+    .rep-option.active {
+      border-color: #3d6ce0;
+      background: #f5f8ff;
+      box-shadow: 0 4px 12px rgba(61, 108, 224, 0.08);
+    }
+
+    .rep-option .rep-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 500;
+      color: #1e2e42;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .rep-option .rep-header input[type="radio"] {
+      appearance: none;
+      width: 1.1rem;
+      height: 1.1rem;
+      border: 2px solid #b7c6d9;
+      border-radius: 50%;
+      margin: 0;
+      padding: 0;
+      transition: all 0.1s;
+      background: white;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .rep-option .rep-header input[type="radio"]:checked {
+      border-color: #3d6ce0;
+      background: #3d6ce0;
+      box-shadow: inset 0 0 0 3px white;
+    }
+
+    .rep-icon {
+      font-size: 1.2rem;
+      line-height: 1;
+      margin-right: 0.2rem;
+    }
+
+    /* image preview */
+    .image-preview {
+      margin-top: 0.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .preview-box {
+      width: 100%;
+      height: 80px;
+      background: #f1f5f9;
+      border-radius: 0.9rem;
+      border: 1px dashed #c8d5e4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #6b7d94;
+      font-size: 0.75rem;
+      overflow: hidden;
+      transition: all 0.1s;
+    }
+
+    .preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* color picker */
+    .color-picker-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      margin-top: 0.2rem;
+    }
+
+    .color-picker-wrapper input[type="color"] {
+      width: 3.2rem;
+      height: 3.2rem;
+      border: 1.5px solid #dbe2eb;
+      border-radius: 1rem;
+      padding: 0.2rem;
+      background: white;
+      cursor: pointer;
+    }
+
+    .color-value {
+      font-size: 0.85rem;
+      font-family: 'SF Mono', 'Menlo', monospace;
+      color: #2a3f5a;
+      background: #f2f5f9;
+      padding: 0.3rem 0.8rem;
+      border-radius: 30px;
+    }
+
+    /* shape picker */
+    .shape-selector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.2rem;
+    }
+
+    .shape-btn {
+      width: 3rem;
+      height: 3rem;
+      border-radius: 1rem;
+      border: 1.5px solid #dbe2eb;
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      cursor: pointer;
+      transition: all 0.1s;
+      color: #1e2e42;
+    }
+
+    .shape-btn.active {
+      border-color: #3d6ce0;
+      background: #eef3ff;
+      box-shadow: 0 0 0 3px rgba(61, 108, 224, 0.15);
+    }
+
+    .shape-btn:hover {
+      background: #f2f6fc;
+    }
+
+    /* barcode field */
+    .barcode-field {
+      background: #f6f9ff;
+      border-radius: 1rem;
+      padding: 1rem 1.2rem;
+      border: 1px solid #dde6f2;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .barcode-input-row {
+      display: flex;
+      gap: 0.8rem;
+      align-items: center;
+    }
+
+    .barcode-input-row input {
+      flex: 1;
+      background: white;
+    }
+
+    .scan-btn {
+      background: white;
+      border: 1.5px solid #dbe2eb;
+      border-radius: 1rem;
+      padding: 0.8rem 1.2rem;
+      font-weight: 500;
+      color: #1e2e42;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: all 0.1s;
+      white-space: nowrap;
+      font-size: 0.9rem;
+    }
+
+    .scan-btn:hover {
+      background: #f0f4fd;
+      border-color: #3d6ce0;
+    }
+
+    .barcode-note {
+      font-size: 0.78rem;
+      color: #5d728b;
+      margin-top: 0.2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .barcode-note svg {
+      width: 1rem;
+      height: 1rem;
+      stroke: #5d728b;
+      flex-shrink: 0;
+    }
+
+    /* action buttons */
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 1rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid #e7ecf3;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 3rem;
+      padding: 0.9rem 2rem;
+      font-weight: 500;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: white;
+      color: #1e2e42;
+      border: 1.5px solid #dbe2eb;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .btn-primary {
+      background: #0b1c2e;
+      color: white;
+      border: 1.5px solid #0b1c2e;
+    }
+
+    .btn-primary:hover {
+      background: #1c3148;
+      border-color: #1c3148;
+    }
+
+    .btn:hover {
+      background: #f2f6fc;
+    }
+
+    .btn-primary:hover {
+      background: #1c3148;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    /* helper for hiding rep panels */
+    .rep-panel {
+      transition: all 0.15s;
+      display: block;
+    }
+
+    .rep-panel.hidden {
+      display: none;
+    }
+
+
+
+    .character-counter { align-self:flex-end; color:#718096; font-size:.76rem; margin-top:-.15rem; }
+    .character-counter.limit-reached { color:#ff3b3b; font-weight:600; }
+    .photo-upload-label { margin-top:.25rem; display:flex; justify-content:space-between; gap:.5rem; flex-wrap:wrap; }
+    .photo-count-row { display:flex; justify-content:space-between; gap:.5rem; flex-wrap:wrap; color:#66758a; font-size:.75rem; }
+    .photo-count-row #photoRequirement { color:#b7791f; }
+    .photo-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:.55rem; }
+    .photo-thumb { position:relative; height:76px; border:1px solid #dbe2eb; border-radius:.7rem; overflow:hidden; background:#f1f5f9; }
+    .photo-thumb img { width:100%; height:100%; object-fit:cover; }
+    .photo-thumb span { position:absolute; left:4px; bottom:4px; padding:2px 5px; border-radius:5px; color:#fff; background:rgba(11,28,46,.75); font-size:.65rem; }
+
+    /* ----- Android-style public visibility setting ----- */
+    .card-topbar {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin: -0.4rem 0 1.1rem;
+    }
+
+    .visibility-control {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.7rem 0.85rem 0.7rem 1rem;
+      border: 1px solid #e1e7ef;
+      border-radius: 1rem;
+      background: #fbfcfe;
+      min-width: 265px;
+      justify-content: space-between;
+    }
+
+    .visibility-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .visibility-label {
+      color: #172b40;
+      font-size: 0.9rem;
+      font-weight: 650;
+    }
+
+    .visibility-status {
+      color: #718096;
+      font-size: 0.72rem;
+      line-height: 1.3;
+    }
+
+    .visibility-switch {
+      border: 0;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.2rem;
+      cursor: pointer;
+      color: #66758a;
+      font-size: 0.68rem;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+    }
+
+    .switch-track {
+      width: 3.15rem;
+      height: 1.8rem;
+      border-radius: 2rem;
+      background: #cbd3dd;
+      padding: 0.2rem;
+      display: flex;
+      align-items: center;
+      transition: background 0.2s ease;
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12);
+    }
+
+    .switch-thumb {
+      width: 1.4rem;
+      height: 1.4rem;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      transform: translateX(0);
+      transition: transform 0.2s ease;
+    }
+
+    .visibility-switch[aria-checked="true"] .switch-track {
+      background: #16833b;
+    }
+
+    .visibility-switch[aria-checked="true"] .switch-thumb {
+      transform: translateX(1.35rem);
+    }
+
+    .visibility-switch[aria-checked="true"] .switch-state {
+      color: #16833b;
+    }
+
+    .visibility-switch:focus-visible {
+      outline: 3px solid rgba(61, 108, 224, 0.28);
+      outline-offset: 4px;
+      border-radius: 0.5rem;
+    }
+
+    @media (max-width: 500px) {
+      .card-topbar { margin-top: 0; }
+      .visibility-control { width: 100%; min-width: 0; }
+    }
+
+    /* responsive touches */
+    @media (max-width: 500px) {
+      h1 { font-size: 1.5rem; }
+      .subhead { flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+      .barcode-input-row { flex-direction: column; align-items: stretch; }
+      .scan-btn { justify-content: center; }
+      .form-actions { flex-direction: column; align-items: stretch; }
+      .btn { justify-content: center; }
+    }
+
+    /* success toast (simple) */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #0b1c2e;
+      color: white;
+      padding: 0.9rem 2rem;
+      border-radius: 3rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+      opacity: 0;
+      transition: all 0.25s;
+      pointer-events: none;
+      z-index: 999;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="card-topbar">
+      <div class="visibility-control">
+        <div class="visibility-copy">
+          <span class="visibility-label">Set to Public</span>
+          <span class="visibility-status" id="visibilityStatus">Private · Only you can see this</span>
+        </div>
+        <button type="button" class="visibility-switch" id="publicToggle"
+                role="switch" aria-checked="false" aria-label="Set product visibility to public">
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+          <span class="switch-state" id="switchState">OFF</span>
+        </button>
+      </div>
+    </div>
+    <h1>
+      MakeHub <span>product</span>
+    </h1>
+    <div class="subhead">
+      <span>Represent your product as image, color, or shape</span>
+      <span class="badge">seller form</span>
+    </div>
+
+    <form class="product-form" id="productForm" onsubmit="return false;">
+      <input type="hidden" id="isPublic" name="is_public" value="0">
+      <!-- core product data -->
+      <div class="form-grid">
+        <div class="field-group full-width">
+          <label>Product name <span class="required">*</span></label>
+          <input type="text" id="productName" placeholder="e.g., Organic cotton t-shirt" value="Classic Crew Tee" required>
+        </div>
+
+        <div class="field-group">
+          <label>SKU / Model <span class="hint">optional</span></label>
+          <input type="text" id="sku" placeholder="e.g., TSH-1002" value="TSH-1002">
+        </div>
+
+        <div class="field-group">
+          <label>Category <span class="required">*</span></label>
+          <select id="category" required>
+            <option value="apparel">Apparel & Accessories</option>
+            <option value="home" selected>Home & Living</option>
+            <option value="electronics">Electronics</option>
+            <option value="beauty">Beauty & Personal Care</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+
+        <div class="field-group full-width">
+          <label>Description <span class="hint">short summary</span></label>
+          <textarea id="description" maxlength="150" placeholder="Describe the product, materials, and key features...">Soft, breathable 100% organic cotton. Unisex fit. Available in multiple sizes.</textarea>
+          <div class="character-counter" id="descriptionCounter" aria-live="polite">0/150 Characters</div>
+        </div>
+
+        <div class="field-group">
+          <label>Price (USD) <span class="required">*</span></label>
+          <input type="number" id="price" step="0.01" min="0" placeholder="0.00" value="24.99" required>
+        </div>
+
+        <div class="field-group">
+          <label>Stock quantity</label>
+          <input type="number" id="stock" min="0" placeholder="0" value="150">
+        </div>
+      </div>
+
+      <!-- BARCODE SECTION (integrated, with explanation) -->
+      <div class="barcode-field">
+        <label style="font-weight: 600; margin-bottom: 0.2rem;">Barcode / UPC / EAN</label>
+        <div class="barcode-input-row">
+          <input type="text" id="barcode" placeholder="Enter or scan barcode" value="0123456789012">
+          <button type="button" class="scan-btn" id="scanBarcodeBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+            Scan
+          </button>
+        </div>
+        <div class="barcode-note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><circle cx="12" cy="8" r="0.5" fill="currentColor" stroke="none"/></svg>
+          Barcode is optional but recommended. Scanning support is built in.
+        </div>
+      </div>
+
+      <!-- REPRESENTATION: IMAGE, COLOR, SHAPE -->
+      <div class="representation-section">
+        <div class="representation-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          Product representation
+        </div>
+
+        <div class="rep-options">
+          <!-- IMAGE OPTION -->
+          <div class="rep-option active" id="repImageOption">
+            <label class="rep-header">
+              <input type="radio" name="representation" value="image" checked id="repImageRadio">
+              <span class="rep-icon">🖼️</span> Image
+            </label>
+            <div class="rep-panel" id="imagePanel">
+              <div class="image-preview">
+                <div class="preview-box" id="imagePreviewBox">
+                  <img id="previewImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 24 24' fill='none' stroke='%239aafc2' stroke-width='1.5'%3E%3Crect x='2' y='2' width='20' height='20' rx='2.5'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpath d='M21 15l-5-5L5 21'/%3E%3C/svg%3E" alt="preview">
+                </div>
+                <input type="text" id="imageUrl" placeholder="Paste primary image URL (optional)" value="">
+                <label class="photo-upload-label" for="imageFiles">Add product photos <span class="hint">Minimum 2 · Maximum 15</span></label>
+                <input type="file" id="imageFiles" accept="image/*" multiple style="font-size:0.8rem; padding:0.4rem;">
+                <div class="photo-count-row">
+                  <span id="photoCount">0/15 photos added</span>
+                  <span id="photoRequirement">Add at least 2 photos</span>
+                </div>
+                <div class="photo-gallery" id="photoGallery" aria-live="polite"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COLOR OPTION -->
+          <div class="rep-option" id="repColorOption">
+            <label class="rep-header">
+              <input type="radio" name="representation" value="color" id="repColorRadio">
+              <span class="rep-icon">🎨</span> Color
+            </label>
+            <div class="rep-panel hidden" id="colorPanel">
+              <div class="color-picker-wrapper">
+                <input type="color" id="colorPicker" value="#3D6CE0">
+                <span class="color-value" id="colorValue">#3D6CE0</span>
+              </div>
+              <div style="font-size:0.75rem; color:#5d728b; margin-top:0.4rem;">Pick the dominant color.</div>
+            </div>
+          </div>
+
+          <!-- SHAPE OPTION -->
+          <div class="rep-option" id="repShapeOption">
+            <label class="rep-header">
+              <input type="radio" name="representation" value="shape" id="repShapeRadio">
+              <span class="rep-icon">🔷</span> Shape
+            </label>
+            <div class="rep-panel hidden" id="shapePanel">
+              <div class="shape-selector" id="shapeSelector">
+                <button type="button" class="shape-btn active" data-shape="circle" aria-label="circle">●</button>
+                <button type="button" class="shape-btn" data-shape="square" aria-label="square">■</button>
+                <button type="button" class="shape-btn" data-shape="triangle" aria-label="triangle">▲</button>
+                <button type="button" class="shape-btn" data-shape="diamond" aria-label="diamond">◆</button>
+                <button type="button" class="shape-btn" data-shape="star" aria-label="star">★</button>
+              </div>
+              <div style="font-size:0.75rem; color:#5d728b; margin-top:0.4rem;">Select a geometric shape.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- actions -->
+      <div class="form-actions">
+        <button type="button" class="btn" onclick="alert('Draft saved (demo)')">Save draft</button>
+        <button type="submit" class="btn btn-primary" onclick="showToast('Product submitted successfully!')">Publish product</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- toast -->
+  <div id="toast" class="toast">✓ Product saved</div>
+
+  <script>
+    (function() {
+      // ----- DOM elements -----
+      const repRadios = document.querySelectorAll('input[name="representation"]');
+      const imageOption = document.getElementById('repImageOption');
+      const colorOption = document.getElementById('repColorOption');
+      const shapeOption = document.getElementById('repShapeOption');
+      const imagePanel = document.getElementById('imagePanel');
+      const colorPanel = document.getElementById('colorPanel');
+      const shapePanel = document.getElementById('shapePanel');
+
+      const imageUrlInput = document.getElementById('imageUrl');
+      const imageFilesInput = document.getElementById('imageFiles');
+      const previewImg = document.getElementById('previewImg');
+      const photoGallery = document.getElementById('photoGallery');
+      const photoCount = document.getElementById('photoCount');
+      const photoRequirement = document.getElementById('photoRequirement');
+      const descriptionInput = document.getElementById('description');
+      const descriptionCounter = document.getElementById('descriptionCounter');
+
+      const colorPicker = document.getElementById('colorPicker');
+      const colorValue = document.getElementById('colorValue');
+
+      const shapeBtns = document.querySelectorAll('.shape-btn');
+      let selectedShape = 'circle'; // default
+
+      // ----- helper: show/hide panels & highlight active card -----
+      function updateRepresentationUI(selectedValue) {
+        // hide all panels
+        imagePanel.classList.add('hidden');
+        colorPanel.classList.add('hidden');
+        shapePanel.classList.add('hidden');
+
+        // remove active class from all options
+        imageOption.classList.remove('active');
+        colorOption.classList.remove('active');
+        shapeOption.classList.remove('active');
+
+        // show/highlight the selected
+        if (selectedValue === 'image') {
+          imagePanel.classList.remove('hidden');
+          imageOption.classList.add('active');
+        } else if (selectedValue === 'color') {
+          colorPanel.classList.remove('hidden');
+          colorOption.classList.add('active');
+        } else if (selectedValue === 'shape') {
+          shapePanel.classList.remove('hidden');
+          shapeOption.classList.add('active');
+        }
+      }
+
+      // listen to radio changes
+      repRadios.forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          if (e.target.checked) {
+            updateRepresentationUI(e.target.value);
+          }
+        });
+      });
+
+      // ----- image preview logic -----
+      function updateImagePreview(src) {
+        if (src && src.trim() !== '') {
+          previewImg.src = src;
+          previewImg.style.display = 'block';
+        } else {
+          // fallback placeholder
+          previewImg.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 24 24' fill='none' stroke='%239aafc2' stroke-width='1.5'%3E%3Crect x='2' y='2' width='20' height='20' rx='2.5'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpath d='M21 15l-5-5L5 21'/%3E%3C/svg%3E";
+        }
+      }
+
+      imageUrlInput.addEventListener('input', (e) => {
+        updateImagePreview(e.target.value);
+      });
+
+      // ----- Multiple product photos: minimum 2, maximum 15 -----
+      let photoObjectUrls = [];
+
+      function updatePhotoCount() {
+        const count = imageFilesInput.files.length + (imageUrlInput.value.trim() ? 1 : 0);
+        photoCount.textContent = count + '/15 photos added';
+
+        if (count < 2) {
+          const remaining = 2 - count;
+          photoRequirement.textContent = 'Add at least ' + remaining + ' more photo' + (remaining === 1 ? '' : 's');
+          photoRequirement.style.color = '#b7791f';
+        } else if (count > 15) {
+          photoRequirement.textContent = 'Maximum is 15 photos';
+          photoRequirement.style.color = '#c0392b';
+        } else {
+          photoRequirement.textContent = 'Minimum requirement met';
+          photoRequirement.style.color = '#16833b';
+        }
+      }
+
+      function renderPhotoGallery() {
+        photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+        photoObjectUrls = [];
+        photoGallery.innerHTML = '';
+
+        Array.from(imageFilesInput.files).forEach((file, index) => {
+          const url = URL.createObjectURL(file);
+          photoObjectUrls.push(url);
+
+          const item = document.createElement('div');
+          item.className = 'photo-thumb';
+          const image = document.createElement('img');
+          image.src = url;
+          image.alt = 'Product photo ' + (index + 1);
+          const number = document.createElement('span');
+          number.textContent = 'Photo ' + (index + 1);
+          item.appendChild(image);
+          item.appendChild(number);
+          photoGallery.appendChild(item);
+        });
+
+        if (imageFilesInput.files.length) {
+          previewImg.src = photoObjectUrls[0];
+          imageUrlInput.value = '';
+        } else {
+          updateImagePreview(imageUrlInput.value);
+        }
+        updatePhotoCount();
+      }
+
+      imageFilesInput.addEventListener('change', () => {
+        if (imageFilesInput.files.length > 15) {
+          alert('You can add a maximum of 15 photos.');
+          imageFilesInput.value = '';
+        }
+        renderPhotoGallery();
+      });
+      imageUrlInput.addEventListener('input', updatePhotoCount);
+
+      // ----- Live description character counter -----
+      function updateDescriptionCounter() {
+        const count = descriptionInput.value.length;
+        descriptionCounter.textContent = count + '/150 Characters';
+        descriptionCounter.classList.toggle('limit-reached', count >= 150);
+      }
+      descriptionInput.addEventListener('input', updateDescriptionCounter);
+      updateDescriptionCounter();
+
+      // initial preview and photo count
+      updateImagePreview(imageUrlInput.value);
+      updatePhotoCount();
+
+      // ----- color picker -----
+      colorPicker.addEventListener('input', (e) => {
+        colorValue.textContent = e.target.value.toUpperCase();
+      });
+      // set initial
+      colorValue.textContent = colorPicker.value.toUpperCase();
+
+      // ----- shape selector -----
+      shapeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          shapeBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          selectedShape = btn.dataset.shape;
+        });
+      });
+
+      // ensure first shape is active
+      if (shapeBtns.length > 0) {
+        shapeBtns[0].classList.add('active');
+        selectedShape = shapeBtns[0].dataset.shape;
+      }
+
+      // ----- barcode scan simulation (demo) -----
+      document.getElementById('scanBarcodeBtn').addEventListener('click', function() {
+        // In a real implementation, this would trigger the device camera / scanner
+        // For this demo we simulate a scan result.
+        const demoBarcode = '0123456789012'; // or random
+        document.getElementById('barcode').value = demoBarcode;
+        showToast('Barcode scanned: ' + demoBarcode);
+      });
+
+      // ----- show toast helper -----
+      window.showToast = function(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message || '✓ Product saved';
+        toast.classList.add('show');
+        setTimeout(() => {
+          toast.classList.remove('show');
+        }, 2800);
+      };
+
+      // ----- public/private visibility toggle -----
+      const publicToggle = document.getElementById('publicToggle');
+      const visibilityStatus = document.getElementById('visibilityStatus');
+      const switchState = document.getElementById('switchState');
+      const isPublicInput = document.getElementById('isPublic');
+
+      publicToggle.addEventListener('click', () => {
+        const makePublic = publicToggle.getAttribute('aria-checked') !== 'true';
+
+        publicToggle.setAttribute('aria-checked', String(makePublic));
+        isPublicInput.value = makePublic ? '1' : '0';
+
+        if (makePublic) {
+          visibilityStatus.textContent = 'Public · Visible to everyone';
+          switchState.textContent = 'ON';
+          publicToggle.setAttribute('aria-label', 'Set product visibility to private');
+          showToast('Product visibility set to public');
+        } else {
+          visibilityStatus.textContent = 'Private · Only you can see this';
+          switchState.textContent = 'OFF';
+          publicToggle.setAttribute('aria-label', 'Set product visibility to public');
+          showToast('Product visibility set to private');
+        }
+      });
+
+      // expose for form submit (using global showToast)
+      // already defined globally
+
+      // handle form submit - just show success
+      const form = document.getElementById('productForm');
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        // Validate total photos before publishing. A supplied image URL counts as one.
+        const totalPhotos = imageFilesInput.files.length + (imageUrlInput.value.trim() ? 1 : 0);
+        if (totalPhotos < 2 || totalPhotos > 15) {
+          showToast(totalPhotos > 15 ? 'Maximum 15 photos allowed' : 'Please add at least 2 product photos');
+          imageFilesInput.focus();
+          return;
+        }
+
+        // gather data (just for demonstration, not submitted anywhere)
+        const representation = document.querySelector('input[name="representation"]:checked').value;
+        let detail = '';
+        if (representation === 'image') {
+          detail = imageUrlInput.value || 'image file selected';
+        } else if (representation === 'color') {
+          detail = colorPicker.value;
+        } else if (representation === 'shape') {
+          detail = selectedShape;
+        }
+        const visibility = isPublicInput.value === '1' ? 'Public' : 'Private';
+        showToast('Product saved as ' + visibility + ' · ' + totalPhotos + ' photos · ' + representation);
+        // In real app: collect all fields and send to backend
+      });
+
+      // Initialize UI on page load (image active by default)
+      updateRepresentationUI('image');
+    })();
+  </script>
+
+  <!-- extra explanation about barcode (visible only for documentation, but not part of UI) 
+       This note is not shown in UI, but we include as comment for clarity -->
+  <!-- 
+    Barcode can be included in the form as an optional field. 
+    In MakeHub, you can implement barcode scanning via the browser's BarcodeDetector API 
+    or using a library like QuaggaJS / ZXing. 
+    The 'Scan' button currently simulates a scan; in production it would open the camera 
+    and decode the barcode, then fill the input.
+  -->
+</body>
+</html>

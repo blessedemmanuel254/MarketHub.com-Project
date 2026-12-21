@@ -5264,7 +5264,7 @@ $stmt = $conn->prepare("
       COALESCE(
           SUM(
               CASE
-                  WHEN LOWER(o.payment_method) = 'bank'
+                  WHEN LOWER(o.payment_method) = 'mpesa'
                   THEN (oi.quantity * oi.price)
                   ELSE 0
               END
@@ -6582,8 +6582,8 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
       <script src="assets/js/tab-system.js" type="text/javascript" defer></script>
       <div class="tabs-container" id="toggleMarketTypeTab">
         <div class="tabs">
-          <button class="tab-btn" data-tab="dashboard">Dashboard</button>
-          <button class="tab-btn" data-tab="my-sales">Sales</button>
+          <button class="tab-btn" data-tab="salesboard">Salesboard</button>
+          <button class="tab-btn" data-tab="my-sales">My&nbsp;Book</button>
           <button class="tab-btn" data-tab="products">My&nbsp;Store</button>
           <!-- <button class="tab-btn" data-tab="funds">Funds</button> -->
         </div>
@@ -6599,236 +6599,812 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
 
             <img src="<?php echo $qrImageUrl; ?>" width="150" style="border:5px solid #eee;">
           </div> -->
-          <div id="dashboard" class="tab-panel">
-            <div class="tab-top sales">
-              <p>Dashboard Area</p>
-              <button onclick="toggleSalesDash()">
-                Sale&nbsp;<span><i class="fa-solid fa-tags"></i></span>
-              </button>
+          <div id="salesboard" class="tab-panel">
+                
+            <!-- =========================================================
+                SALES HEADER
+            ========================================================== -->
+
+            <div class="tab-top">
+
+                <p>
+
+                    <strong>
+                        Tap to sale
+                        <i class="fa-solid fa-hand-pointer"></i>
+                    </strong>
+                </p>
+
+                <div class="search-box search-box-desktop">
+                    <span class="search-icon">⌕</span>
+
+                    <input
+                        type="search"
+                        class="storeSearchInput"
+                        data-store-search
+                        placeholder="Search all your products..."
+                        autocomplete="off"
+                    >
+
+                    <div
+                        type="button"
+                        class="search-clear"
+                        data-clear-store-search
+                        aria-label="Clear search"
+                    >✕</div>
+                </div>
+
+                <div class="salesSideDiv">
+
+                    <div class="salesCounter">
+
+                        <i class="fa-solid fa-receipt"></i>
+
+                        <p id="salesCounterValue">
+                            0
+                        </p>
+
+                    </div><button onclick="toggleSalesDash()">
+            Dashboard&nbsp;<span><i class="fa-solid fa-tags"></i></span>
+            </button>
+
+                </div>
 
             </div>
-            <div class="containerInner">
 
-              <div class="grid">
-                <!-- DAILY STATS -->
-                <div class="card">
+            <div class="search-box search-box-mobile">
+                <span class="search-icon">⌕</span>
 
-                    <i class="fa-solid fa-receipt icon"></i>
+                <input
+                    type="search"
+                    class="storeSearchInput"
+                    data-store-search
+                    placeholder="Search all your products..."
+                    autocomplete="off"
+                >
 
-                    <h3>Daily Sales</h3>
+                <button
+                    type="button"
+                    class="search-clear"
+                    data-clear-store-search
+                    aria-label="Clear search"
+                >✕</button>
+            </div>
+            
+            <!-- =========================================================
+                SALES WRAPPER
+            ========================================================== -->
 
-                    <!-- Total sales -->
-                    <div class="stat">
-                        KES <?= number_format($dailySales, 2) ?>
-                    </div>
+            <div class="sales-wrapper">
 
-                    <p class="meta">
-                        Total daily stats
-                    </p>
 
-                    <div class="progress">
-                        <span style="width:<?= min(($dailySales / 20000) * 100, 100) ?>%"></span>
-                    </div>
+                <!-- =====================================================
+                    SALES STORE PAGE
+                ====================================================== -->
 
-                    <div class="daily-stats-slider">
+                <div
+                    class="store-page"
+                    id="salesStorePage"
+                >
 
-                      <p class="small daily-stat-item green">
-                          <?= $dailyOrders ?>
-                          <?= $dailyOrders == 1 ? 'sale' : 'sales' ?>
-                          made today 🎉
-                      </p>
 
-                      <p class="small daily-stat-item green">
-                          KES <?= number_format($dailyCash, 2) ?>
-                          collected by cash today 💸
-                      </p>
+                    <!-- =================================================
+                        CUSTOM GROUP NAVIGATION
+                        
+                        NO COMPANY CATEGORY HERE
+                    ================================================== -->
 
-                      <p class="small daily-stat-item green">
-                          KES <?= number_format($dailyBank, 2) ?>
-                          collected by bank today 🏦
-                      </p>
+                    <div class="categorical-navigation">
 
-                      <?php if ($dailyOutOfStock > 0): ?>
 
-                          <p class="small daily-stat-item red">
-                              <?= $dailyOutOfStock ?>
-                              <?= $dailyOutOfStock == 1 ? 'product is' : 'products are' ?>
-                              out of stock ❗
-                          </p>
+                        <div
+                            class="category-side seller-side"
+                            id="salesSellerCategorySide"
+                        >
 
-                      <?php endif; ?>
 
-                      <?php if ($dailyLowStock > 0): ?>
+                            <button
+                                type="button"
+                                class="category-crumb"
+                                id="salesSellerCategoryButton"
+                            >
 
-                          <p class="small daily-stat-item yellow">
-                              <?= $dailyLowStock ?>
-                              <?= $dailyLowStock == 1 ? 'product is' : 'products are' ?>
-                              running low ⚠️
-                          </p>
+                                <span id="salesSellerCategoryText">
+                                    Select Group
+                                </span>
 
-                      <?php endif; ?>
+                                <span class="category-arrow"></span>
 
-                    </div>
+                            </button>
 
-                </div>
-                <!-- PROFIT STATS --><!-- 
-                <div class="card">
 
-                    <i class="fa-solid fa-receipt icon"></i>
 
-                    <h3>Net Earnings</h3> -->
+                            <!-- =========================================
+                                CUSTOM GROUP POPUP
+                            ========================================== -->
 
-                    <!-- Total sales --><!-- 
-                    <div class="stat">
-                        KES <?= number_format($dailySales, 2) ?>
-                    </div>
+                            <div
+                                class="category-popup seller-popup"
+                                id="salesSellerCategoryPopup"
+                            >
 
-                    <p class="meta">
-                        Total daily profits
-                    </p>
+                                <div class="popup-title">
+                                    Custom Groups
+                                </div>
 
-                    <div class="progress">
-                        <span style="width:<?= min(($dailySales / 20000) * 100, 100) ?>%"></span>
-                    </div>
 
-                    <div class="daily-stats-slider">
+                                <div
+                                    id="salesSellerCategoryOptions"
+                                ></div>
 
-                      <p class="small daily-stat-item green">
-                          <?= $dailyOrders ?>
-                          <?= $dailyOrders == 1 ? 'sale' : 'sales' ?>
-                          made today 🎉
-                      </p>
+                            </div>
 
-                      <p class="small daily-stat-item green">
-                          KES <?= number_format($dailyCash, 2) ?>
-                          collected by cash today 💸
-                      </p>
-
-                      <p class="small daily-stat-item green">
-                          KES <?= number_format($dailyBank, 2) ?>
-                          collected by bank today 🏦
-                      </p>
-
-                      <?php if ($dailyOutOfStock > 0): ?>
-
-                          <p class="small daily-stat-item red">
-                              <?= $dailyOutOfStock ?>
-                              <?= $dailyOutOfStock == 1 ? 'product is' : 'products are' ?>
-                              out of stock ❗
-                          </p>
-
-                      <?php endif; ?>
-
-                      <?php if ($dailyLowStock > 0): ?>
-
-                          <p class="small daily-stat-item yellow">
-                              <?= $dailyLowStock ?>
-                              <?= $dailyLowStock == 1 ? 'product is' : 'products are' ?>
-                              running low ⚠️
-                          </p>
-
-                      <?php endif; ?>
+                        </div>
 
                     </div>
 
-                </div> -->
 
-                <!-- WALLET HEALTH --><!-- 
-                <div class="card">
-                  <i class="fa fa-wallet icon"></i>
-                  <h3>Wallet Health</h3>
 
-                  <div class="stat">KES <?= number_format($walletBalance, 2) ?></div>
+                    <!-- =================================================
+                        SALES MINI NAVIGATION
 
-                  <p class="meta">Available for withdrawal</p>
+                        ALL + SUBGROUPS + ADD SUBGROUP
+                    ================================================== -->
 
-                  <div class="progress">
-                    <span style="width:<?= min(($walletBalance/20000)*100,100) ?>%"></span>
-                  </div>
-
-                  <p class="small">KES 0 pending clearance</p>
-                </div> -->
-                <!-- ORDERS SUMMARY --><!-- 
-                <div class="card">
-                  <i class="fa fa-box icon"></i>
-                  <h3>Products Summary</h3>
-
-                  <div class="stat">
-                      <?= formatToK($totalOrders) ?> <?= $totalOrders == 1 ? 'Order' : 'Orders' ?>
-                  </div>
-
-                  <p class="meta">
-                      <span class="badge yellow"><?= $processingOrders ?> <?= $processingOrders == 1 ? 'Processing' : 'Processing' ?></span>
-                      <span class="badge blue"><?= $shippedOrders ?> <?= $shippedOrders == 1 ? 'Shipped' : 'Shipped' ?></span>
-                      <span class="badge green"><?= $deliveredOrders ?> <?= $deliveredOrders == 1 ? 'Delivered' : 'Delivered' ?></span>
-                  </p>
-                  <p class="small">In the last 28 days</p>
-                </div> -->
-                <div class="card">
-                  <i class="fa fa-box icon"></i>
-                  <h3>Orders Summary</h3>
-
-                  <div class="stat">
-                      <?= formatToK($totalOrders) ?> <?= $totalOrders == 1 ? 'Order' : 'Orders' ?>
-                  </div>
-
-                  <p class="meta">
-                      <span class="badge yellow"><?= $processingOrders ?> <?= $processingOrders == 1 ? 'Processing' : 'Processing' ?></span>
-                      <span class="badge blue"><?= $shippedOrders ?> <?= $shippedOrders == 1 ? 'Shipped' : 'Shipped' ?></span>
-                      <span class="badge green"><?= $deliveredOrders ?> <?= $deliveredOrders == 1 ? 'Delivered' : 'Delivered' ?></span>
-                  </p>
-                  <p class="small">In the last 28 days</p>
-                </div>
-
-                <!-- WITHDRAWAL STATUS --><!-- 
-                <div class="card">
-                  <i class="fa fa-money-bill-wave icon"></i>
-                  <h3>Withdrawal Status</h3>
-
-                  <span class="badge <?= $withdrawClass ?>">
-                    <?= $withdrawStatus ?>
-                  </span>
-
-                  <p class="meta">
-                    Minimum withdrawal KES 500
-                  </p>
-
-                  <div class="actions">
-                    <button 
-                      onclick="togglePaymentOption()"
-                      <?= !$isEligible ? 'disabled' : '' ?>
+                    <div
+                        class="mini-navigation-wrapper"
+                        id="salesMiniNavigationWrapper"
                     >
-                      Withdraw
-                    </button>
-                  </div>
 
-                  <p class="small">
-                    Available: KES <?= number_format($walletBalance) ?>
-                  </p>
-                </div> -->
+                        <div class="mini-navigation-scroll">
 
-                <!-- CUSTOMER TRUST -->
-                <div class="card">
-                  <i class="fa fa-star icon"></i>
-                  <h3>Customer Trust</h3>
-                  <div class="stat">4.7 ★</div>
-                  <p class="meta">Business reviews<!-- From 1 review --></p>
-                  <span class="badge green">Excellent</span>
+                            <nav
+                                class="mini-navigation"
+                                id="salesMiniNavigation"
+                            >
+
+                                <!-- JavaScript creates:
+                                    All
+                                    Subgroup 1
+                                    Subgroup 2
+                                    ...
+                                    Add sub group
+                                    Sliding indicator
+                                -->
+
+                            </nav>
+
+                        </div>
+
+                    </div>
+
                 </div>
 
-                <!-- GROWTH INSIGHTS -->
-                <div class="card">
-                  <i class="fa fa-seedling icon"></i>
-                  <h3>Growth Tips</h3>
-                  <p class="meta">Improve visibility</p>
-                  <p class="small">
-                    ✔ Encourage ratings<br>
-                    ✔ Enable fast delivery<br>
-                    ✔ Respond to reviews
-                  </p>
+
+
+                <!-- =====================================================
+                    NO PRODUCTS MESSAGE
+                ====================================================== -->
+
+                <div
+                    id="salesNoProductsMessage"
+                    style="display:none;"
+                >
+
+                    <p>
+                        No products here.
+                        Click "Go Back" to update your store.
+                    </p>
+
                 </div>
 
-              </div>
+
+                <div
+                    class="store-search-results"
+                    id="storeSearchResults"
+                    style="display:none;"
+                >
+                    <span id="storeSearchResultsText"></span>
+                </div>
+                <!-- =====================================================
+                    PRODUCTS + CHECKOUT
+                ====================================================== -->
+
+                <div
+                    class="offer-container"
+                    id="salesOfferContainer"
+                >
+
+
+                    <!-- =================================================
+                        PRODUCT GRID
+
+                        IMPORTANT:
+                        Product cards are rendered by PHP.
+
+                        This preserves compatibility with your existing
+                        checkout JavaScript.
+                    ================================================== -->
+
+                    <div
+                        class="sales-grid"
+                        id="salesProductsGrid"
+                    >
+
+
+                        <?php if (empty($products)): ?>
+
+                            <p class="sales-empty-products">
+                                No products here.
+                                Click "Go Back" to update your store.
+                            </p>
+
+                        <?php else: ?>
+
+
+                            <?php foreach ($products as $product): ?>
+
+
+                                <?php
+
+                                $productId =
+                                    (int)$product['product_id'];
+
+
+                                $productName =
+                                    htmlspecialchars(
+                                        $product['product_name'] ?? '',
+                                        ENT_QUOTES,
+                                        'UTF-8'
+                                    );
+
+
+                                $price =
+                                    (float)$product['selling_price'];
+
+
+                                $stock =
+                                    (float)$product['stock_quantity'];
+
+
+                                $unit =
+                                    htmlspecialchars(
+                                        $product['unit'] ?? 'Each',
+                                        ENT_QUOTES,
+                                        'UTF-8'
+                                    );
+
+
+                                $imagePath =
+                                    !empty($product['image_path'])
+                                        ? htmlspecialchars(
+                                            $product['image_path'],
+                                            ENT_QUOTES,
+                                            'UTF-8'
+                                        )
+                                        : 'Images/Makethub Logo.png';
+
+
+                                $customCategoryId =
+                                    !empty($product['custom_category_id'])
+                                        ? (int)$product['custom_category_id']
+                                        : 0;
+
+
+                                $displayStock =
+                                    rtrim(
+                                        rtrim(
+                                            number_format(
+                                                $stock,
+                                                2,
+                                                '.',
+                                                ''
+                                            ),
+                                            '0'
+                                        ),
+                                        '.'
+                                    );
+
+
+                                if ($stock <= 0) {
+
+                                    $stockClass =
+                                        'out-stock';
+
+                                } elseif ($stock <= 5) {
+
+                                    $stockClass =
+                                        'low-stock';
+
+                                } else {
+
+                                    $stockClass =
+                                        'in-stock';
+
+                                }
+
+                                ?>
+
+
+                                <!-- =====================================
+                                    EXISTING CHECKOUT CARD
+
+                                    DO NOT CHANGE THE CLASS NAMES.
+                                    Your checkout JS uses them.
+                                ====================================== -->
+
+                                <div
+                                    class="cardContainer"
+                                    data-product-id="<?= $productId ?>"
+                                    data-product-name="<?= $productName ?>"
+                                    data-price="<?= $price ?>"
+                                    data-stock="<?= $stock ?>"
+                                    data-available-stock="<?= $stock ?>"
+                                    data-unit="<?= $unit ?>"
+                                    data-custom-category-id="<?= $customCategoryId ?>"data-custom-subcategory-id="<?= $product['custom_subcategory_id'] ?>" data-search-name="<?= htmlspecialchars($product['product_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+    data-search-category="<?= htmlspecialchars($product['category'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+    data-search-brand="<?= htmlspecialchars($product['brand'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+    data-search-sku="<?= htmlspecialchars($product['sku'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+    data-search-barcode="<?= htmlspecialchars($product['barcode'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                >
+
+
+                                    <div class="productSalesCard">
+
+                                        <img
+                                            src="<?= $imagePath ?>"
+                                            alt="<?= $productName ?>"
+                                        >
+
+
+                                        <strong
+                                            class="stock <?= $stockClass ?>"
+                                        >
+                                            <?= $displayStock ?>
+                                        </strong>
+
+                                    </div>
+
+                                    <span class="product-price">
+                                        KES&nbsp;<?= number_format($price, 2) ?>
+                                    </span>
+
+                                    <p class="product-name">
+                                        <?= $productName ?>
+                                    </p>
+
+                                    <!-- =================================
+                                        EXISTING ADJUSTMENT POPUP
+                                    ================================== -->
+
+                                    <div class="adjust-popup">
+
+
+                                        <div class="adjust-buttons">
+
+
+                                            <button
+                                                type="button"
+                                                class="adjust-btn minus"
+                                                data-value="-1"
+                                            >
+                                                -1
+                                            </button>
+
+
+                                            <button
+                                                type="button"
+                                                class="adjust-btn minus"
+                                                data-value="-0.5"
+                                            >
+                                                -½
+                                            </button>
+
+
+                                            <button
+                                                type="button"
+                                                class="adjust-btn minus"
+                                                data-value="-0.25"
+                                            >
+                                                -¼
+                                            </button>
+
+
+                                            <button
+                                                type="button"
+                                                class="adjust-btn zero"
+                                                data-value="0"
+                                            >
+                                                0
+                                            </button>
+
+
+                                            <button
+                                                type="button"
+                                                class="adjust-btn plus"
+                                                data-value="0.25"
+                                            >
+                                                +¼
+                                            </button>
+
+
+                                            <button
+                                                type="button"
+                                                class="adjust-btn plus"
+                                                data-value="0.5"
+                                            >
+                                                +½
+                                            </button>
+
+
+                                            <button
+                                                type="button"
+                                                class="adjust-btn plus"
+                                                data-value="1"
+                                            >
+                                                +1
+                                            </button>
+
+
+                                        </div>
+
+
+
+                                        <div class="current-adjustment">
+
+                                            <span class="quantity-value">
+                                                0
+                                            </span>
+
+
+                                            <span class="quantity-unit">
+                                                <?= $unit ?>
+                                            </span>
+
+                                        </div>
+
+
+
+                                        <button
+                                            type="button"
+                                            class="add-list-btn"
+                                        >
+                                            Add to list
+                                        </button>
+
+
+                                    </div>
+
+
+                                </div>
+
+
+                            <?php endforeach; ?>
+                            
+
+
+                        <?php endif; ?>
+                        <div
+                            class="store-search-empty"
+                            id="storeSearchEmpty"
+                            style="display:none;"
+                        >
+                            <i class="fa-solid fa-magnifying-glass"></i>
+
+                            <strong>No matching products found</strong>
+
+                            <p>Try another product name, barcode, SKU or keyword.</p>
+
+                            <button type="button" id="resetStoreSearch">
+                                Clear search
+                            </button>
+                        </div>
+
+                        <!-- =================================================
+                            NAVIGATION CARD
+
+                            JavaScript controls its visibility/content.
+                            It is NOT permanently shown.
+                        ================================================== -->
+
+                        <div
+                            class="products-navigation-card salesPageNav"
+                            id="salesProductsNavigationCard"
+                            style="display:none;"
+                        >
+
+
+                            <div class="navigation-buttons">
+
+
+                                <button
+                                    type="button"
+                                    class="navigation-button"
+                                    id="salesPreviousProducts"
+                                    aria-label="Previous products"
+                                >
+
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                    >
+
+                                        <path
+                                            d="M19 12H5"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                            stroke-linecap="round"
+                                        />
+
+                                        <path
+                                            d="M11 6L5 12L11 18"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                        />
+
+                                    </svg>
+
+                                </button>
+
+
+
+                                <button
+                                    type="button"
+                                    class="navigation-button"
+                                    id="salesNextProducts"
+                                    aria-label="Next products"
+                                >
+
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                    >
+
+                                        <path
+                                            d="M5 12H19"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                            stroke-linecap="round"
+                                        />
+
+                                        <path
+                                            d="M13 6L19 12L13 18"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                        />
+
+                                    </svg>
+
+                                </button>
+
+
+                            </div>
+
+
+
+                            <div
+                                class="navigation-page"
+                                id="salesNavigationPage"
+                            >
+                                Page 1 of 1
+                            </div>
+
+
+                            <div
+                                class="navigation-count"
+                                id="salesNavigationCount"
+                            >
+                                0 products
+                            </div>
+
+
+                        </div>
+
+
+                    </div>
+
+
+
+                    <!-- =================================================
+                        CHECKOUT PANEL
+
+                        RETAINED FOR YOUR EXISTING CHECKOUT JS
+                    ================================================== -->
+
+                    <div class="fSales-container">
+
+                        <form class="cardFSales">
+
+
+                            <div class="card-title">
+
+                                Checkout List
+
+                                <a
+                                    href="javascript:void(0)"
+                                    class="reset-btn"
+                                >
+
+                                    <i class="fa-solid fa-rotate-left"></i>
+
+                                    Reset
+
+                                </a>
+
+                            </div>
+
+
+
+                            <div
+                                id="checkoutError"
+                                class="checkout-error"
+                            ></div>
+
+
+
+                            <p class="emptyListP">
+
+                                <i class="fa-solid fa-battery-empty"></i>
+
+                                Click on a product to sale!...
+
+                            </p>
+
+
+
+                            <div
+                                id="checkoutItems"
+                                class="checkout-items"
+                            ></div>
+
+
+
+                            <div class="summary-row items-total ksh">
+
+                                <span>
+                                    Items Total
+                                </span>
+
+                                <span id="itemsTotal">
+                                    KES 0.00
+                                </span>
+
+                            </div>
+
+
+
+                            <div class="summary-row ksh">
+
+                                <span>
+                                    Delivery Fees
+                                </span>
+
+                                <span>
+                                    0
+                                </span>
+
+                            </div>
+
+
+
+                            <div class="summary-row ksh">
+
+                                <span>
+                                    Promotions
+                                </span>
+
+                                <span>
+                                    0
+                                </span>
+
+                            </div>
+
+                            <div class="summary-row ksh">
+
+                                <span>
+                                    Discount
+                                </span>
+
+                                <span>
+                                    0
+                                </span>
+                                <button class="edit-discount-btn" type="button">
+
+                                    Give Discount <i class="fa-solid fa-edit"></i>
+
+                                </button>
+
+                            </div>
+
+                            <div class="summary-row total">
+
+                                <span>
+                                    Total
+                                </span>
+
+                                <span id="finalTotal">
+                                    KES 0.00
+                                </span>
+
+                            </div>
+
+
+
+                            <div class="payMethodDiv">
+
+                                <label>
+                                    Paid by
+                                </label>
+
+
+                                <div class="paidByDiv">
+
+
+                                    <label class="money-method">
+
+                                        <input
+                                            type="radio"
+                                            name="pmethod"
+                                            value="cash"
+                                            <?= ($saleType === 'cash') ? 'checked' : '' ?>
+                                        >
+
+                                        <div class="radio-dot"></div>
+
+                                        Cash
+
+                                    </label>
+
+                                    <label class="money-method">
+
+                                        <input
+                                            type="radio"
+                                            name="pmethod"
+                                            value="mpesa"
+                                            <?= ($saleType === 'mpesa') ? 'checked' : '' ?>
+                                        >
+
+                                        <div class="radio-dot"></div>
+
+                                        M-Pesa
+
+                                    </label>
+
+
+                                </div>
+
+                            </div>
+
+
+
+                            <button
+                                type="button"
+                                id="checkoutButton"
+                                class="checkout-order"
+                                onclick="checkOutOrder()"
+                            >
+
+                                Record
+
+                                <span id="checkoutTotal">
+                                    KES 0.00
+                                </span>
+
+                            </button>
+
+
+                        </form>
+
+                    </div>
+
+
+                </div>
+
+
             </div>
           </div>
 
@@ -6837,10 +7413,47 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
               <button id="restockBtn">
                 <span>Restock</span>&nbsp;<i class="fa-solid fa-warehouse"></i>
               </button>
+                <div class="search-box">
+                    <span class="search-icon">⌕</span>
+
+                    <input
+                        type="search"
+                        class="storeSearchInput"
+                        data-store-search
+                        placeholder="Search products in your store..."
+                        autocomplete="off"
+                    >
+
+                    <div
+                        type="button"
+                        class="search-clear"
+                        data-clear-store-search
+                        aria-label="Clear search"
+                    >✕</div>
+                </div>
               <button onclick="toggleProductsAdd(true)">
                 <i class="fa fa-plus"></i>&nbsp;<span>Add&nbsp;Product</span>
               </button>
 
+            </div>
+            
+            <div class="search-box search-box-mobile">
+                <span class="search-icon">⌕</span>
+
+                <input
+                    type="search"
+                    class="storeSearchInput"
+                    data-store-search
+                    placeholder="Search products in your store..."
+                    autocomplete="off"
+                >
+
+                <button
+                    type="button"
+                    class="search-clear"
+                    data-clear-store-search
+                    aria-label="Clear search"
+                >✕</button>
             </div>
             
             <div class="store-page">
@@ -8308,20 +8921,11 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
 </script>
           <div id="my-sales" class="tab-panel">
             <div class="tab-top sales">
-
-                <input
-
-                    class="search-control"
-
-                    type="search"
-
-                    id="searchInput"
-
-                    placeholder="Search order or item..."
-
-                    aria-label="Search sales records"
-
-                >
+                <div class="search-box">
+                    <span class="search-icon">⌕</span>
+                    <input id="searchInput" type="search" placeholder="Search order or item..." aria-label="Search sales records">
+                    <div class="search-clear" id="clearSearch">✕</div>
+                </div>
 
                 <button class="printRcdS"><i class="fa-solid fa-print"></i>Print&nbsp;Records</button>
 
@@ -9276,6 +9880,22 @@ renderLedger();
 
                 <?php if ($editMode): ?>
                     <input type="hidden" name="edit_product_id" value="<?= $editProductId ?>">
+                    <div class="card-topbar">
+                        <div class="visibility-control">
+                            <div class="visibility-copy">
+                                <span class="visibility-label">Set to Public</span>
+                            </div>
+
+                            <button type="button" class="visibility-switch" id="publicToggle"
+                                    role="switch" aria-checked="false"
+                                    aria-label="Set product visibility to public">
+                                <span class="switch-track">
+                                    <span class="switch-thumb"></span>
+                                </span>
+                                <span class="switch-state" id="switchState">OFF</span>
+                            </button>
+                        </div>
+                    </div>
                 <?php endif; ?>
 
                 <h1><?= $editMode ? 'Edit Product' : 'Add Product' ?></h1>
@@ -9309,6 +9929,24 @@ renderLedger();
                     required
                     >
                   </div>
+                <?php if ($editMode): ?>
+                    <div class="inp-box">
+                        <label class="discr">
+                            Description <span class="hint">short summary</span>
+                        </label>
+
+                        <textarea
+                            id="description"
+                            name="description"
+                            maxlength="150"
+                            placeholder="Describe the product, materials, and key features..."
+                        ><?= htmlspecialchars($description ?? '', ENT_QUOTES) ?></textarea>
+
+                        <div class="character-counter" id="descriptionCounter" aria-live="polite">
+                            0/150 Characters
+                        </div>
+                    </div>
+                <?php endif; ?>
                   
                   <div class="inp-box">
 
@@ -9507,98 +10145,195 @@ renderLedger();
                             <i class="fa-solid fa-circle-exclamation"></i>
                             Selling price!
                         </small>
+
+                        <?php if ($editMode): ?>
+
+                            <!-- ORIGINAL PRICE -->
+                            <input
+                                type="number"
+                                name="oPrice"
+                                id="originalPrice"
+                                step="1"
+                                placeholder="Original price (If discounted)"
+                                value="<?= htmlspecialchars($originalPrice, ENT_QUOTES) ?>"
+                                oninput="this.value = this.value.replace(/[^0-9.]/g, '')"
+                                min="0"
+                            >
+
+                            <small id="originalPriceMessage" style="display:none;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                Original price!
+                            </small>
+
+                        <?php endif; ?>
                     </div>
 
                   <?php if ($editMode): ?>
                       <!-- IMAGE PREVIEW ONLY IN EDIT MODE -->
-                      <div class="inp-box">
-                          <label>Product Image</label>
-                          <?php if (!empty($currentImagePath) && file_exists($currentImagePath)): ?>
-                            <div class="edit-preview">
-                              <img src="<?= htmlspecialchars($currentImagePath) ?>" 
-                                style="width:80px;height:80px;object-fit:cover;border-radius:6px;">
-                              <p>Current Image</p>
-                            </div>
-                          <?php endif; ?>
-                      </div>
-
                         <div class="inp-box">
-                          <label>Change Product Image (optional)</label>
+                            <label>Product Images</label>
 
-                          <div class="photo-buttons">
+                            <?php if (!empty($currentImagePath) && file_exists($currentImagePath)): ?>
+                                <div class="edit-preview">
+                                    <img
+                                        src="<?= htmlspecialchars($currentImagePath) ?>"
+                                        style="width:80px;height:80px;object-fit:cover;border-radius:6px;"
+                                        alt="Current product image"
+                                    >
+                                    <p>Current Image</p>
+                                </div>
+                            <?php endif; ?>
 
-                              <!-- CHOOSE FROM DEVICE -->
+                            <input
+                                type="file"
+                                id="galleryPhoto"
+                                name="photos[]"
+                                accept="image/jpeg,image/png,image/webp"
+                                multiple
+                                hidden
+                            >
 
-                              <label
-                                  for="galleryPhoto"
-                                  class="photo-button"
-                              >
-                                  📁 Choose from device
-                              </label>
+                            <label for="galleryPhoto" class="photo-button">
+                                <i class="fa-solid fa-images"></i>
+                                Choose Multiple Photos
+                            </label>
 
-                              <div class="or-divider">or</div>
+                            <p class="note">
+                                Select between 2 and 15 photos. JPG, PNG or WEBP. Maximum 10MB per photo.
+                            </p>
 
-                              <!-- TAKE PHOTO -->
+                            <p id="photoCount">0/15 photos selected</p>
 
-                              <label
-                                  id="openCameraButton"
-                                  class="photo-button"
-                              >
-                                📷 Take Photo
-                              </label>
+                            <div id="multiPhotoPreview" class="multi-photo-preview"></div>
+                        </div>
 
-                          </div>
+                        <div class="inp-box rep">
+                          <label> Change product representation (optional)</label>
+                        
 
+                        <!-- REPRESENTATION: IMAGE, COLOR, SHAPE -->
+                        <div class="representation-section">
 
-                          <!--
-                              Normal gallery/file picker.
-
-                              IMPORTANT:
-                              This remains name="photo" so PHP receives:
-
-                              $_FILES['photo']
-                          -->
-
-                          <input
-                              type="file"
-                              id="galleryPhoto"
-                              name="photo"
-                              accept="image/jpeg,image/png,image/webp"
-                              hidden
-                          >
-
-
-                          <!-- =====================================================
-                                IMAGE PREVIEW
-                                ===================================================== -->
-
-                          <div
-                              id="photoPreview"
-                              class="photo-preview"
-                          >
-
-                              <img
-                                  id="photoPreviewImage"
-                                  src=""
-                                  alt="Product image preview"
-                              >
-
-                              <div
-                                  id="removePhoto"
-                                  class="remove-photo"
-                              >
-                                  <i class="fa fa-trash"></i>
-                          </div>
-
-                          </div>
+                            <div class="rep-options">
+                            <!-- IMAGE OPTION -->
+                            <div class="rep-option active" id="repImageOption">
+                                <label class="rep-header">
+                                <input type="radio" name="representation" value="image" checked id="repImageRadio">
+                                <span class="rep-icon"><i class="fa-solid fa-image"></i></span> Image
+                                </label>
 
 
-                          <div class="note">
+                                <div class="photo-buttons">
 
-                              400×400 – 1600×1600 px • Max 10MB<br>
-                              Automatically optimized for buyers
+                                    <!-- CHOOSE FROM DEVICE -->
 
-                          </div>
+                                    <label
+                                        for="galleryPhoto"
+                                        class="photo-button"
+                                    >
+                                        📁 Choose from device
+                                    </label>
+
+                                    <div class="or-divider">or</div>
+
+                                    <!-- TAKE PHOTO -->
+
+                                    <label
+                                        id="openCameraButton"
+                                        class="photo-button"
+                                    >
+                                        📷 Take Photo
+                                    </label>
+
+                                </div>
+
+
+                                <!--
+                                    Normal gallery/file picker.
+
+                                    IMPORTANT:
+                                    This remains name="photo" so PHP receives:
+
+                                    $_FILES['photo']
+                                -->
+
+                                <input
+                                    type="file"
+                                    id="galleryPhoto"
+                                    name="photo"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    hidden
+                                >
+
+
+                                <!-- =====================================================
+                                        IMAGE PREVIEW
+                                        ===================================================== -->
+
+                                <div
+                                    id="photoPreview"
+                                    class="photo-preview"
+                                >
+
+                                    <img
+                                        id="photoPreviewImage"
+                                        src=""
+                                        alt="Product image preview"
+                                    >
+
+                                    <div
+                                        id="removePhoto"
+                                        class="remove-photo"
+                                    >
+                                        <i class="fa fa-trash"></i>
+                                </div>
+
+                                </div>
+
+
+                                <div class="note">
+
+                                    400×400 – 1600×1600 px • Max 10MB<br>
+                                    Automatically optimized for buyers
+
+                                </div>
+                            </div>
+
+                            <!-- COLOR OPTION -->
+                            <div class="rep-option" id="repColorOption">
+                                <label class="rep-header">
+                                <input type="radio" name="representation" value="color" id="repColorRadio">
+                                <span class="rep-icon"><i class="fa-solid fa-palette"></i></span> Color
+                                </label>
+                                <div class="rep-panel hidden" id="colorPanel">
+                                <div class="color-picker-wrapper">
+                                    <input type="color" id="colorPicker" value="#3D6CE0">
+                                    <span class="color-value" id="colorValue">#3D6CE0</span>
+                                </div>
+                                <div style="font-size:0.75rem; color:#5d728b; margin-top:0.4rem;">Pick the dominant color.</div>
+                                </div>
+                            </div>
+
+                            <!-- SHAPE OPTION -->
+                            <div class="rep-option" id="repShapeOption">
+                                <label class="rep-header">
+                                <input type="radio" name="representation" value="shape" id="repShapeRadio">
+                                <span class="rep-icon"><i class="fa-solid fa-diamond"></i></span> Shape
+                                </label>
+                                <div class="rep-panel hidden" id="shapePanel">
+                                <div class="shape-selector" id="shapeSelector">
+                                    <div type="button" class="shape-btn active" data-shape="circle" aria-label="circle">●</div>
+                                    <div type="button" class="shape-btn" data-shape="square" aria-label="square">■</div>
+                                    <div type="button" class="shape-btn" data-shape="triangle" aria-label="triangle">▲</div>
+                                    <div type="button" class="shape-btn" data-shape="diamond" aria-label="diamond">◆</div>
+                                    <div type="button" class="shape-btn" data-shape="star" aria-label="star">★</div>
+                                </div>
+                                <div style="font-size:0.75rem; color:#5d728b; margin-top:0.4rem;">Select a geometric shape.</div>
+                                </div>
+                            </div>
+                            </div>
+                        </div>
+                          
 
                         </div>
                       
@@ -9608,84 +10343,132 @@ renderLedger();
                             PRODUCT IMAGE
                             ========================================================= -->
 
-                        <div class="inp-box">
+                        <div class="inp-box rep">
 
-                          <label>Upload Product Image</label>
+                          <label> Set product representation</label>
 
-                          <div class="photo-buttons">
+                        <!-- REPRESENTATION: IMAGE, COLOR, SHAPE -->
+                        <div class="representation-section">
 
-                              <!-- CHOOSE FROM DEVICE -->
-
-                              <label
-                                  for="galleryPhoto"
-                                  class="photo-button"
-                              >
-                                  📁 Choose from device
-                              </label>
-
-                              <div class="or-divider">or</div>
-
-                              <!-- TAKE PHOTO -->
-
-                              <label
-                                  id="openCameraButton"
-                                  class="photo-button"
-                              >
-                                📷 Take Photo
-                              </label>
-
-                          </div>
+                            <div class="rep-options">
+                            <!-- IMAGE OPTION -->
+                            <div class="rep-option active" id="repImageOption">
+                                <label class="rep-header">
+                                <input type="radio" name="representation" value="image" checked id="repImageRadio">
+                                <span class="rep-icon"><i class="fa-solid fa-image"></i></span> Image
+                                </label>
 
 
-                          <!--
-                              Normal gallery/file picker.
+                                <div class="photo-buttons">
 
-                              IMPORTANT:
-                              This remains name="photo" so PHP receives:
+                                    <!-- CHOOSE FROM DEVICE -->
 
-                              $_FILES['photo']
-                          -->
+                                    <label
+                                        for="galleryPhoto"
+                                        class="photo-button"
+                                    >
+                                        📁 Choose from device
+                                    </label>
 
-                          <input
-                              type="file"
-                              id="galleryPhoto"
-                              name="photo"
-                              accept="image/jpeg,image/png,image/webp"
-                              hidden
-                          >
+                                    <div class="or-divider">or</div>
 
+                                    <!-- TAKE PHOTO -->
 
-                          <!-- =====================================================
-                                IMAGE PREVIEW
-                                ===================================================== -->
+                                    <label
+                                        id="openCameraButton"
+                                        class="photo-button"
+                                    >
+                                        📷 Take Photo
+                                    </label>
 
-                          <div
-                              id="photoPreview"
-                              class="photo-preview"
-                          >
-
-                              <img
-                                  id="photoPreviewImage"
-                                  src=""
-                                  alt="Product image preview"
-                              >
-
-                              <div
-                                  id="removePhoto"
-                                  class="remove-photo"
-                              >
-                                  <i class="fa fa-trash"></i>
-                          </div>
-
-                          </div>
+                                </div>
 
 
-                          <div class="note">
+                                <!--
+                                    Normal gallery/file picker.
 
-                              400×400 – 1600×1600 px • Max 10MB<br>
-                              Automatically optimized for buyers
+                                    IMPORTANT:
+                                    This remains name="photo" so PHP receives:
 
-                          </div>
+                                    $_FILES['photo']
+                                -->
+
+                                <input
+                                    type="file"
+                                    id="galleryPhoto"
+                                    name="photo"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    hidden
+                                >
+
+
+                                <!-- =====================================================
+                                        IMAGE PREVIEW
+                                        ===================================================== -->
+
+                                <div
+                                    id="photoPreview"
+                                    class="photo-preview"
+                                >
+
+                                    <img
+                                        id="photoPreviewImage"
+                                        src=""
+                                        alt="Product image preview"
+                                    >
+
+                                    <div
+                                        id="removePhoto"
+                                        class="remove-photo"
+                                    >
+                                        <i class="fa fa-trash"></i>
+                                </div>
+
+                                </div>
+
+
+                                <div class="note">
+
+                                    400×400 – 1600×1600 px • Max 10MB<br>
+                                    Automatically optimized for buyers
+
+                                </div>
+                            </div>
+
+                            <!-- COLOR OPTION -->
+                            <div class="rep-option" id="repColorOption">
+                                <label class="rep-header">
+                                <input type="radio" name="representation" value="color" id="repColorRadio">
+                                <span class="rep-icon"><i class="fa-solid fa-palette"></i></span> Color
+                                </label>
+                                <div class="rep-panel hidden" id="colorPanel">
+                                <div class="color-picker-wrapper">
+                                    <input type="color" id="colorPicker" value="#3D6CE0">
+                                    <span class="color-value" id="colorValue">#3D6CE0</span>
+                                </div>
+                                <div style="font-size:0.75rem; color:#5d728b; margin-top:0.4rem;">Pick the dominant color.</div>
+                                </div>
+                            </div>
+
+                            <!-- SHAPE OPTION -->
+                            <div class="rep-option" id="repShapeOption">
+                                <label class="rep-header">
+                                <input type="radio" name="representation" value="shape" id="repShapeRadio">
+                                <span class="rep-icon"><i class="fa-solid fa-diamond"></i></span> Shape
+                                </label>
+                                <div class="rep-panel hidden" id="shapePanel">
+                                <div class="shape-selector" id="shapeSelector">
+                                    <div type="button" class="shape-btn active" data-shape="circle" aria-label="circle">●</div>
+                                    <div type="button" class="shape-btn" data-shape="square" aria-label="square">■</div>
+                                    <div type="button" class="shape-btn" data-shape="triangle" aria-label="triangle">▲</div>
+                                    <div type="button" class="shape-btn" data-shape="diamond" aria-label="diamond">◆</div>
+                                    <div type="button" class="shape-btn" data-shape="star" aria-label="star">★</div>
+                                </div>
+                                <div style="font-size:0.75rem; color:#5d728b; margin-top:0.4rem;">Select a geometric shape.</div>
+                                </div>
+                            </div>
+                            </div>
+                        </div>
 
                         </div>
 
@@ -9771,25 +10554,110 @@ renderLedger();
 
 
     /* =====================================================
-       GALLERY
-       ===================================================== */
+    GALLERY - MULTIPLE PHOTOS IN EDIT MODE
+    ===================================================== */
 
-    galleryPhoto.addEventListener(
-        "change",
-        function () {
+    const isEditMode = galleryPhoto.multiple;
 
-            const file =
-                this.files[0];
+    let selectedProductPhotos = [];
 
-            if (!file) {
-                return;
+    const multiPhotoPreview =
+        document.getElementById("multiPhotoPreview");
+
+    const photoCount =
+        document.getElementById("photoCount");
+
+    galleryPhoto.addEventListener("change", function () {
+
+        if (!isEditMode) {
+
+            const file = this.files[0];
+
+            if (file) {
+                useProductPhoto(file);
             }
 
-            useProductPhoto(file);
-
+            return;
         }
-    );
 
+        const newFiles = Array.from(this.files);
+
+        if (selectedProductPhotos.length + newFiles.length > 15) {
+            alert("You can select a maximum of 15 photos.");
+            return;
+        }
+
+        for (const file of newFiles) {
+
+            if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                alert("Only JPG, PNG and WEBP images are allowed.");
+                continue;
+            }
+
+            if (file.size > MAX_FILE_SIZE) {
+                alert(file.name + " exceeds the 10MB limit.");
+                continue;
+            }
+
+            selectedProductPhotos.push(file);
+        }
+
+        updateMultiplePhotoInput();
+        renderMultiplePhotoPreviews();
+
+    });
+
+
+    function updateMultiplePhotoInput() {
+
+        const dataTransfer = new DataTransfer();
+
+        selectedProductPhotos.forEach(file => {
+            dataTransfer.items.add(file);
+        });
+
+        galleryPhoto.files = dataTransfer.files;
+    }
+
+
+    function renderMultiplePhotoPreviews() {
+
+        multiPhotoPreview.innerHTML = "";
+
+        selectedProductPhotos.forEach((file, index) => {
+
+            const previewURL = URL.createObjectURL(file);
+
+            const item = document.createElement("div");
+            item.className = "multi-photo-item";
+
+            const image = document.createElement("img");
+            image.src = previewURL;
+
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "multi-photo-remove";
+            removeButton.innerHTML = '<i class="fa-solid fa-trash"></i>';
+
+            removeButton.addEventListener("click", function () {
+
+                selectedProductPhotos.splice(index, 1);
+
+                updateMultiplePhotoInput();
+                renderMultiplePhotoPreviews();
+
+            });
+
+            item.appendChild(image);
+            item.appendChild(removeButton);
+
+            multiPhotoPreview.appendChild(item);
+
+        });
+
+        photoCount.textContent =
+            selectedProductPhotos.length + "/15 photos selected";
+    }
 
     /* =====================================================
        OPEN CAMERA
@@ -10051,6 +10919,24 @@ renderLedger();
 
     }
 
+    /* =====================================================
+    MULTIPLE PHOTO CAMERA SUPPORT - EDIT MODE
+    ===================================================== */
+
+    if (galleryPhoto.multiple) {
+
+        if (selectedProductPhotos.length >= 15) {
+            alert("You can select a maximum of 15 photos.");
+            return;
+        }
+
+        selectedProductPhotos.push(file);
+
+        updateMultiplePhotoInput();
+        renderMultiplePhotoPreviews();
+
+        return;
+    }
 
     /*
         * Store selected file.
@@ -10227,6 +11113,26 @@ renderLedger();
     );
 
 })();
+const productForm = galleryPhoto.closest("form");
+
+productForm.addEventListener("submit", function (event) {
+
+    if (galleryPhoto.multiple) {
+
+        if (
+            selectedProductPhotos.length < 2 ||
+            selectedProductPhotos.length > 15
+        ) {
+            event.preventDefault();
+
+            alert("Please select at least 2 and not more than 15 photos.");
+
+            return false;
+        }
+
+    }
+
+});
 
 </script>
 
@@ -11712,35 +12618,9 @@ initializeDashboard();
     </main>
     
     
-<main class="buyerMain" id="salesDashMain">
-
-    <!-- =========================================================
-         SALES HEADER
-    ========================================================== -->
-
-    <div class="tab-top">
-
-        <p>
-
-            <strong>
-                Tap to sale
-                <i class="fa-solid fa-hand-pointer"></i>
-            </strong>
-        </p>
-
-
-        <div class="salesSideDiv">
-
-            <div class="salesCounter">
-
-                <i class="fa-solid fa-receipt"></i>
-
-                <p id="salesCounterValue">
-                    0
-                </p>
-
-            </div>
-
+    <main class="buyerMain" id="salesDashMain">
+        <div class="tab-top sales">
+            <p>Dashboard Area</p>
 
             <button
                 type="button"
@@ -11759,706 +12639,232 @@ initializeDashboard();
             </button>
 
         </div>
+        <div class="containerInner">
 
-    </div>
+            <div class="grid">
+            <!-- DAILY STATS -->
+            <div class="card">
 
+                <i class="fa-solid fa-receipt icon"></i>
 
+                <h3>Daily Sales</h3>
 
-    <!-- =========================================================
-         SALES WRAPPER
-    ========================================================== -->
-
-    <div class="sales-wrapper">
-
-
-        <!-- =====================================================
-             SALES STORE PAGE
-        ====================================================== -->
-
-        <div
-            class="store-page"
-            id="salesStorePage"
-        >
-
-
-            <!-- =================================================
-                 CUSTOM GROUP NAVIGATION
-                 
-                 NO COMPANY CATEGORY HERE
-            ================================================== -->
-
-            <div class="categorical-navigation">
-
-
-                <div
-                    class="category-side seller-side"
-                    id="salesSellerCategorySide"
-                >
-
-
-                    <button
-                        type="button"
-                        class="category-crumb"
-                        id="salesSellerCategoryButton"
-                    >
-
-                        <span id="salesSellerCategoryText">
-                            Select Group
-                        </span>
-
-                        <span class="category-arrow"></span>
-
-                    </button>
-
-
-
-                    <!-- =========================================
-                         CUSTOM GROUP POPUP
-                    ========================================== -->
-
-                    <div
-                        class="category-popup seller-popup"
-                        id="salesSellerCategoryPopup"
-                    >
-
-                        <div class="popup-title">
-                            Custom Groups
-                        </div>
-
-
-                        <div
-                            id="salesSellerCategoryOptions"
-                        ></div>
-
-                    </div>
-
+                <!-- Total sales -->
+                <div class="stat">
+                    KES <?= number_format($dailySales, 2) ?>
                 </div>
 
-            </div>
+                <p class="meta">
+                    Total daily stats
+                </p>
 
-
-
-            <!-- =================================================
-                 SALES MINI NAVIGATION
-
-                 ALL + SUBGROUPS + ADD SUBGROUP
-            ================================================== -->
-
-            <div
-                class="mini-navigation-wrapper"
-                id="salesMiniNavigationWrapper"
-            >
-
-                <div class="mini-navigation-scroll">
-
-                    <nav
-                        class="mini-navigation"
-                        id="salesMiniNavigation"
-                    >
-
-                        <!-- JavaScript creates:
-                             All
-                             Subgroup 1
-                             Subgroup 2
-                             ...
-                             Add sub group
-                             Sliding indicator
-                        -->
-
-                    </nav>
-
+                <div class="progress">
+                    <span style="width:<?= min(($dailySales / 20000) * 100, 100) ?>%"></span>
                 </div>
 
-            </div>
+                <div class="daily-stats-slider">
 
-        </div>
-
-
-
-        <!-- =====================================================
-             NO PRODUCTS MESSAGE
-        ====================================================== -->
-
-        <div
-            id="salesNoProductsMessage"
-            style="display:none;"
-        >
-
-            <p>
-                No products here.
-                Click "Go Back" to update your store.
-            </p>
-
-        </div>
-
-
-
-        <!-- =====================================================
-             PRODUCTS + CHECKOUT
-        ====================================================== -->
-
-        <div
-            class="offer-container"
-            id="salesOfferContainer"
-        >
-
-
-            <!-- =================================================
-                 PRODUCT GRID
-
-                 IMPORTANT:
-                 Product cards are rendered by PHP.
-
-                 This preserves compatibility with your existing
-                 checkout JavaScript.
-            ================================================== -->
-
-            <div
-                class="sales-grid"
-                id="salesProductsGrid"
-            >
-
-
-                <?php if (empty($products)): ?>
-
-                    <p class="sales-empty-products">
-                        No products here.
-                        Click "Go Back" to update your store.
+                    <p class="small daily-stat-item green">
+                        <?= $dailyOrders ?>
+                        <?= $dailyOrders == 1 ? 'sale' : 'sales' ?>
+                        made today 🎉
                     </p>
 
-                <?php else: ?>
-
-
-                    <?php foreach ($products as $product): ?>
-
-
-                        <?php
-
-                        $productId =
-                            (int)$product['product_id'];
-
-
-                        $productName =
-                            htmlspecialchars(
-                                $product['product_name'] ?? '',
-                                ENT_QUOTES,
-                                'UTF-8'
-                            );
-
-
-                        $price =
-                            (float)$product['selling_price'];
-
-
-                        $stock =
-                            (float)$product['stock_quantity'];
-
-
-                        $unit =
-                            htmlspecialchars(
-                                $product['unit'] ?? 'Each',
-                                ENT_QUOTES,
-                                'UTF-8'
-                            );
-
-
-                        $imagePath =
-                            !empty($product['image_path'])
-                                ? htmlspecialchars(
-                                    $product['image_path'],
-                                    ENT_QUOTES,
-                                    'UTF-8'
-                                )
-                                : 'Images/Makethub Logo.png';
-
-
-                        $customCategoryId =
-                            !empty($product['custom_category_id'])
-                                ? (int)$product['custom_category_id']
-                                : 0;
-
-
-                        $displayStock =
-                            rtrim(
-                                rtrim(
-                                    number_format(
-                                        $stock,
-                                        2,
-                                        '.',
-                                        ''
-                                    ),
-                                    '0'
-                                ),
-                                '.'
-                            );
-
-
-                        if ($stock <= 0) {
-
-                            $stockClass =
-                                'out-stock';
-
-                        } elseif ($stock <= 5) {
-
-                            $stockClass =
-                                'low-stock';
-
-                        } else {
-
-                            $stockClass =
-                                'in-stock';
-
-                        }
-
-                        ?>
-
-
-                        <!-- =====================================
-                             EXISTING CHECKOUT CARD
-
-                             DO NOT CHANGE THE CLASS NAMES.
-                             Your checkout JS uses them.
-                        ====================================== -->
-
-                        <div
-                            class="cardContainer"
-                            data-product-id="<?= $productId ?>"
-                            data-product-name="<?= $productName ?>"
-                            data-price="<?= $price ?>"
-                            data-stock="<?= $stock ?>"
-                            data-available-stock="<?= $stock ?>"
-                            data-unit="<?= $unit ?>"
-                            data-custom-category-id="<?= $customCategoryId ?>"data-custom-subcategory-id="<?= $product['custom_subcategory_id'] ?>"
-                        >
-
-
-                            <div class="productSalesCard">
-
-                                <img
-                                    src="<?= $imagePath ?>"
-                                    alt="<?= $productName ?>"
-                                >
-
-
-                                <strong
-                                    class="stock <?= $stockClass ?>"
-                                >
-                                    <?= $displayStock ?>
-                                </strong>
-
-                            </div>
-
-                            <span class="product-price">
-                                KES&nbsp;<?= number_format($price, 2) ?>
-                            </span>
-
-                            <p class="product-name">
-                                <?= $productName ?>
-                            </p>
-
-                            <!-- =================================
-                                 EXISTING ADJUSTMENT POPUP
-                            ================================== -->
-
-                            <div class="adjust-popup">
-
-
-                                <div class="adjust-buttons">
-
-
-                                    <button
-                                        type="button"
-                                        class="adjust-btn minus"
-                                        data-value="-1"
-                                    >
-                                        -1
-                                    </button>
-
-
-                                    <button
-                                        type="button"
-                                        class="adjust-btn minus"
-                                        data-value="-0.5"
-                                    >
-                                        -½
-                                    </button>
-
-
-                                    <button
-                                        type="button"
-                                        class="adjust-btn minus"
-                                        data-value="-0.25"
-                                    >
-                                        -¼
-                                    </button>
-
-
-                                    <button
-                                        type="button"
-                                        class="adjust-btn zero"
-                                        data-value="0"
-                                    >
-                                        0
-                                    </button>
-
-
-                                    <button
-                                        type="button"
-                                        class="adjust-btn plus"
-                                        data-value="0.25"
-                                    >
-                                        +¼
-                                    </button>
-
-
-                                    <button
-                                        type="button"
-                                        class="adjust-btn plus"
-                                        data-value="0.5"
-                                    >
-                                        +½
-                                    </button>
-
-
-                                    <button
-                                        type="button"
-                                        class="adjust-btn plus"
-                                        data-value="1"
-                                    >
-                                        +1
-                                    </button>
-
-
-                                </div>
-
-
-
-                                <div class="current-adjustment">
-
-                                    <span class="quantity-value">
-                                        0
-                                    </span>
-
-
-                                    <span class="quantity-unit">
-                                        <?= $unit ?>
-                                    </span>
-
-                                </div>
-
-
-
-                                <button
-                                    type="button"
-                                    class="add-list-btn"
-                                >
-                                    Add to list
-                                </button>
-
-
-                            </div>
-
-
-                        </div>
-
-
-                    <?php endforeach; ?>
-
-
-                <?php endif; ?>
-
-
-                <!-- =================================================
-                     NAVIGATION CARD
-
-                     JavaScript controls its visibility/content.
-                     It is NOT permanently shown.
-                ================================================== -->
-
-                <div
-                    class="products-navigation-card salesPageNav"
-                    id="salesProductsNavigationCard"
-                    style="display:none;"
-                >
-
-
-                    <div class="navigation-buttons">
-
-
-                        <button
-                            type="button"
-                            class="navigation-button"
-                            id="salesPreviousProducts"
-                            aria-label="Previous products"
-                        >
-
-                            <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                            >
-
-                                <path
-                                    d="M19 12H5"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                />
-
-                                <path
-                                    d="M11 6L5 12L11 18"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                />
-
-                            </svg>
-
-                        </button>
-
-
-
-                        <button
-                            type="button"
-                            class="navigation-button"
-                            id="salesNextProducts"
-                            aria-label="Next products"
-                        >
-
-                            <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                            >
-
-                                <path
-                                    d="M5 12H19"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                />
-
-                                <path
-                                    d="M13 6L19 12L13 18"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                />
-
-                            </svg>
-
-                        </button>
-
-
-                    </div>
-
-
-
-                    <div
-                        class="navigation-page"
-                        id="salesNavigationPage"
-                    >
-                        Page 1 of 1
-                    </div>
-
-
-                    <div
-                        class="navigation-count"
-                        id="salesNavigationCount"
-                    >
-                        0 products
-                    </div>
-
+                    <p class="small daily-stat-item green">
+                        KES <?= number_format($dailyCash, 2) ?>
+                        collected by cash today 💸
+                    </p>
+
+                    <p class="small daily-stat-item green">
+                        KES <?= number_format($dailyBank, 2) ?>
+                        collected by bank today 🏦
+                    </p>
+
+                    <?php if ($dailyOutOfStock > 0): ?>
+
+                        <p class="small daily-stat-item red">
+                            <?= $dailyOutOfStock ?>
+                            <?= $dailyOutOfStock == 1 ? 'product is' : 'products are' ?>
+                            out of stock ❗
+                        </p>
+
+                    <?php endif; ?>
+
+                    <?php if ($dailyLowStock > 0): ?>
+
+                        <p class="small daily-stat-item yellow">
+                            <?= $dailyLowStock ?>
+                            <?= $dailyLowStock == 1 ? 'product is' : 'products are' ?>
+                            running low ⚠️
+                        </p>
+
+                    <?php endif; ?>
 
                 </div>
 
-
             </div>
+            <!-- PROFIT STATS --><!-- 
+            <div class="card">
 
+                <i class="fa-solid fa-receipt icon"></i>
 
+                <h3>Net Earnings</h3> -->
 
-            <!-- =================================================
-                 CHECKOUT PANEL
+                <!-- Total sales --><!-- 
+                <div class="stat">
+                    KES <?= number_format($dailySales, 2) ?>
+                </div>
 
-                 RETAINED FOR YOUR EXISTING CHECKOUT JS
-            ================================================== -->
+                <p class="meta">
+                    Total daily profits
+                </p>
 
-            <div class="fSales-container">
+                <div class="progress">
+                    <span style="width:<?= min(($dailySales / 20000) * 100, 100) ?>%"></span>
+                </div>
 
-                <form class="cardFSales">
+                <div class="daily-stats-slider">
 
-
-                    <div class="card-title">
-
-                        Checkout List
-
-                        <a
-                            href="javascript:void(0)"
-                            class="reset-btn"
-                        >
-
-                            <i class="fa-solid fa-rotate-left"></i>
-
-                            Reset
-
-                        </a>
-
-                    </div>
-
-
-
-                    <div
-                        id="checkoutError"
-                        class="checkout-error"
-                    ></div>
-
-
-
-                    <p class="emptyListP">
-
-                        <i class="fa-solid fa-battery-empty"></i>
-
-                        Click on a product to sale!...
-
+                    <p class="small daily-stat-item green">
+                        <?= $dailyOrders ?>
+                        <?= $dailyOrders == 1 ? 'sale' : 'sales' ?>
+                        made today 🎉
                     </p>
 
+                    <p class="small daily-stat-item green">
+                        KES <?= number_format($dailyCash, 2) ?>
+                        collected by cash today 💸
+                    </p>
 
+                    <p class="small daily-stat-item green">
+                        KES <?= number_format($dailyBank, 2) ?>
+                        collected by bank today 🏦
+                    </p>
 
-                    <div
-                        id="checkoutItems"
-                        class="checkout-items"
-                    ></div>
+                    <?php if ($dailyOutOfStock > 0): ?>
 
+                        <p class="small daily-stat-item red">
+                            <?= $dailyOutOfStock ?>
+                            <?= $dailyOutOfStock == 1 ? 'product is' : 'products are' ?>
+                            out of stock ❗
+                        </p>
 
+                    <?php endif; ?>
 
-                    <div class="summary-row items-total ksh">
+                    <?php if ($dailyLowStock > 0): ?>
 
-                        <span>
-                            Items Total
-                        </span>
+                        <p class="small daily-stat-item yellow">
+                            <?= $dailyLowStock ?>
+                            <?= $dailyLowStock == 1 ? 'product is' : 'products are' ?>
+                            running low ⚠️
+                        </p>
 
-                        <span id="itemsTotal">
-                            KES 0.00
-                        </span>
+                    <?php endif; ?>
 
-                    </div>
+                </div>
 
+            </div> -->
 
+            <!-- WALLET HEALTH --><!-- 
+            <div class="card">
+                <i class="fa fa-wallet icon"></i>
+                <h3>Wallet Health</h3>
 
-                    <div class="summary-row ksh">
+                <div class="stat">KES <?= number_format($walletBalance, 2) ?></div>
 
-                        <span>
-                            Delivery Fees
-                        </span>
+                <p class="meta">Available for withdrawal</p>
 
-                        <span>
-                            0
-                        </span>
+                <div class="progress">
+                <span style="width:<?= min(($walletBalance/20000)*100,100) ?>%"></span>
+                </div>
 
-                    </div>
+                <p class="small">KES 0 pending clearance</p>
+            </div> -->
+            <!-- ORDERS SUMMARY --><!-- 
+            <div class="card">
+                <i class="fa fa-box icon"></i>
+                <h3>Products Summary</h3>
 
+                <div class="stat">
+                    <?= formatToK($totalOrders) ?> <?= $totalOrders == 1 ? 'Order' : 'Orders' ?>
+                </div>
 
+                <p class="meta">
+                    <span class="badge yellow"><?= $processingOrders ?> <?= $processingOrders == 1 ? 'Processing' : 'Processing' ?></span>
+                    <span class="badge blue"><?= $shippedOrders ?> <?= $shippedOrders == 1 ? 'Shipped' : 'Shipped' ?></span>
+                    <span class="badge green"><?= $deliveredOrders ?> <?= $deliveredOrders == 1 ? 'Delivered' : 'Delivered' ?></span>
+                </p>
+                <p class="small">In the last 28 days</p>
+            </div> -->
+            <div class="card">
+                <i class="fa fa-box icon"></i>
+                <h3>Orders Summary</h3>
 
-                    <div class="summary-row ksh">
+                <div class="stat">
+                    <?= formatToK($totalOrders) ?> <?= $totalOrders == 1 ? 'Order' : 'Orders' ?>
+                </div>
 
-                        <span>
-                            Promotions
-                        </span>
-
-                        <span>
-                            0
-                        </span>
-
-                    </div>
-
-
-
-                    <div class="summary-row total">
-
-                        <span>
-                            Total
-                        </span>
-
-                        <span id="finalTotal">
-                            KES 0.00
-                        </span>
-
-                    </div>
-
-
-
-                    <div class="payMethodDiv">
-
-                        <label>
-                            Paid by
-                        </label>
-
-
-                        <div class="paidByDiv">
-
-
-                            <label class="money-method">
-
-                                <input
-                                    type="radio"
-                                    name="pmethod"
-                                    value="cash"
-                                    <?= ($saleType === 'cash') ? 'checked' : '' ?>
-                                >
-
-                                <div class="radio-dot"></div>
-
-                                Cash
-
-                            </label>
-
-                            <label class="money-method">
-
-                                <input
-                                    type="radio"
-                                    name="pmethod"
-                                    value="mpesa"
-                                    <?= ($saleType === 'mpesa') ? 'checked' : '' ?>
-                                >
-
-                                <div class="radio-dot"></div>
-
-                                M-Pesa
-
-                            </label>
-
-
-                        </div>
-
-                    </div>
-
-
-
-                    <button
-                        type="button"
-                        id="checkoutButton"
-                        class="checkout-order"
-                        onclick="checkOutOrder()"
-                    >
-
-                        Record
-
-                        <span id="checkoutTotal">
-                            KES 0.00
-                        </span>
-
-                    </button>
-
-
-                </form>
-
+                <p class="meta">
+                    <span class="badge yellow"><?= $processingOrders ?> <?= $processingOrders == 1 ? 'Processing' : 'Processing' ?></span>
+                    <span class="badge blue"><?= $shippedOrders ?> <?= $shippedOrders == 1 ? 'Shipped' : 'Shipped' ?></span>
+                    <span class="badge green"><?= $deliveredOrders ?> <?= $deliveredOrders == 1 ? 'Delivered' : 'Delivered' ?></span>
+                </p>
+                <p class="small">In the last 28 days</p>
             </div>
 
+            <!-- WITHDRAWAL STATUS --><!-- 
+            <div class="card">
+                <i class="fa fa-money-bill-wave icon"></i>
+                <h3>Withdrawal Status</h3>
 
+                <span class="badge <?= $withdrawClass ?>">
+                <?= $withdrawStatus ?>
+                </span>
+
+                <p class="meta">
+                Minimum withdrawal KES 500
+                </p>
+
+                <div class="actions">
+                <button 
+                    onclick="togglePaymentOption()"
+                    <?= !$isEligible ? 'disabled' : '' ?>
+                >
+                    Withdraw
+                </button>
+                </div>
+
+                <p class="small">
+                Available: KES <?= number_format($walletBalance) ?>
+                </p>
+            </div> -->
+
+            <!-- CUSTOMER TRUST -->
+            <div class="card">
+                <i class="fa fa-star icon"></i>
+                <h3>Customer Trust</h3>
+                <div class="stat">4.7 ★</div>
+                <p class="meta">Business reviews<!-- From 1 review --></p>
+                <span class="badge green">Excellent</span>
+            </div>
+
+            <!-- GROWTH INSIGHTS -->
+            <div class="card">
+                <i class="fa fa-seedling icon"></i>
+                <h3>Growth Tips</h3>
+                <p class="meta">Improve visibility</p>
+                <p class="small">
+                ✔ Encourage ratings<br>
+                ✔ Enable fast delivery<br>
+                ✔ Respond to reviews
+                </p>
+            </div>
+
+            </div>
         </div>
 
         <!-- =====================================================
-             BACK TO DASHBOARD
+            BACK TO DASHBOARD
         ====================================================== -->
 
         <p class="toggleOrdersOrMarket">
@@ -12472,14 +12878,10 @@ initializeDashboard();
                 Go&nbsp;back
             </button>
 
-            to continue to your dashboard.
+            to continue to your sales board.
 
         </p>
-
-
-    </div>
-
-</main>
+    </main>
 
     <main class="buyerMain" id="chatSection">
       <div class="tab-top">
@@ -12756,7 +13158,6 @@ initializeDashboard();
    It filters the existing .cardContainer elements so that
    the existing checkout JavaScript remains compatible.
 ========================================================= */
-
 
 /* =========================================================
    PHP DATA
@@ -13871,7 +14272,6 @@ function getFilteredSalesCards() {
     );
 
 }
-
 
 /* =========================================================
    RENDER / FILTER PRODUCTS
@@ -14998,6 +15398,237 @@ document.addEventListener("DOMContentLoaded", function () {
     let currentPage = 1;
 
     let isRestoringState = false;
+
+    /* =========================================================
+    MAKETHUB STORE-WIDE SEARCH
+    ========================================================= */
+
+    let storeSearchQuery = "";
+
+    /* Desktop and mobile search inputs */
+    const storeSearchInputs = document.querySelectorAll(
+        "[data-store-search]"
+    );
+
+    /* Desktop and mobile clear buttons */
+    const storeSearchClearButtons = document.querySelectorAll(
+        "[data-clear-store-search]"
+    );
+
+    /* Search results information */
+    const storeSearchResults = document.createElement("div");
+
+    storeSearchResults.className = "store-search-results";
+    storeSearchResults.style.display = "none";
+
+    productGrid.parentNode.insertBefore(
+        storeSearchResults,
+        productGrid
+    );
+
+
+    /* =========================================================
+    NORMALIZE SEARCH TEXT
+    ========================================================= */
+
+    function normalizeSearchText(value) {
+
+        return String(value ?? "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .trim();
+
+    }
+
+
+    /* =========================================================
+    CHECK PRODUCT SEARCH MATCH
+    ========================================================= */
+
+    function productMatchesStoreSearch(product, query) {
+
+        const rootGroup = customCategories.find(category =>
+            Number(category.custom_category_id) ===
+            Number(product.custom_category_id || 0)
+        );
+
+        const subGroup = customCategories.find(category =>
+            Number(category.custom_category_id) ===
+            Number(product.custom_subcategory_id || 0)
+        );
+
+        const searchableText = normalizeSearchText([
+
+            product.product_name,
+            product.product_id,
+            product.category,
+            product.unit,
+            product.buying_price,
+            product.selling_price,
+            product.stock_quantity,
+            product.brand,
+            product.sku,
+            product.barcode,
+            rootGroup?.name,
+            subGroup?.name
+
+        ].join(" "));
+
+        const searchWords = normalizeSearchText(query)
+            .split(/\s+/)
+            .filter(Boolean);
+
+        return searchWords.every(word =>
+            searchableText.includes(word)
+        );
+
+    }
+
+
+    /* =========================================================
+    SYNCHRONIZE SEARCH INPUTS
+    ========================================================= */
+
+    function syncStoreSearchInputs(sourceInput = null) {
+
+        storeSearchInputs.forEach(input => {
+
+            if (input !== sourceInput) {
+                input.value = storeSearchQuery;
+            }
+
+        });
+
+        storeSearchClearButtons.forEach(button => {
+
+            button.classList.toggle(
+                "show",
+                storeSearchQuery.length > 0
+            );
+
+        });
+
+    }
+
+
+    /* =========================================================
+    UPDATE SEARCH RESULTS
+    ========================================================= */
+
+    function updateStoreSearch(event) {
+
+        /*
+        * Read directly from the input being edited.
+        * Do not read the other search input.
+        */
+
+        storeSearchQuery = event.target.value;
+
+        /*
+        * Synchronize the other search input.
+        */
+
+        syncStoreSearchInputs(event.target);
+
+        /*
+        * Reset pagination.
+        */
+
+        currentPage = 1;
+
+        /*
+        * Render matching products.
+        */
+
+        renderProducts();
+
+    }
+
+
+    /* =========================================================
+    SEARCH INPUT EVENTS
+    ========================================================= */
+
+    storeSearchInputs.forEach(input => {
+
+        input.addEventListener(
+            "input",
+            updateStoreSearch
+        );
+
+        input.addEventListener(
+            "keydown",
+            function(event) {
+
+                if (event.key === "Escape") {
+                    clearStoreSearch();
+                }
+
+            }
+        );
+
+    });
+
+
+    /* =========================================================
+    CLEAR SEARCH
+    ========================================================= */
+
+    function clearStoreSearch() {
+
+        storeSearchQuery = "";
+
+        /*
+        * Empty all search inputs.
+        */
+
+        storeSearchInputs.forEach(input => {
+            input.value = "";
+        });
+
+        /*
+        * Hide all clear buttons.
+        */
+
+        storeSearchClearButtons.forEach(button => {
+            button.classList.remove("show");
+        });
+
+        /*
+        * Reset pagination.
+        */
+
+        currentPage = 1;
+
+        /*
+        * Restore normal category products.
+        */
+
+        renderProducts();
+
+    }
+
+
+    /* =========================================================
+    CLEAR BUTTON EVENTS
+    ========================================================= */
+
+    storeSearchClearButtons.forEach(button => {
+
+        button.addEventListener(
+            "click",
+            function(event) {
+
+                event.preventDefault();
+                event.stopPropagation();
+
+                clearStoreSearch();
+
+            }
+        );
+
+    });
 
     /* =====================================================
     LOCAL STORAGE STATE
@@ -16644,38 +17275,90 @@ function flyProductToSubGroup(
     }
 
     /* =====================================================
-       RENDER PRODUCTS
-       
-       Maximum 11 products per page.
-       
-       12th position:
-       Navigation card
-       
-       ONLY if more than 11 products.
+    RENDER PRODUCTS
+
+    Normal mode:
+    Displays products in the selected category/group.
+
+    Search mode:
+    Searches across ALL products in the seller's store.
+
+    Maximum 11 products per page.
     ===================================================== */
 
     function renderProducts() {
 
         productGrid.innerHTML = "";
 
+        const isSearching = storeSearchQuery.length > 0;
 
-        const totalProducts =
-            currentProducts.length;
+        /*
+        * SEARCH MODE:
+        * Search the complete seller product array.
+        *
+        * NORMAL MODE:
+        * Use the existing selected category products.
+        */
+
+        const displayProducts = isSearching
+
+            ? products.filter(product =>
+                productMatchesStoreSearch(
+                    product,
+                    storeSearchQuery
+                )
+            )
+
+            : currentProducts;
 
 
-        const totalPages =
-            Math.max(
-                1,
-                Math.ceil(
-                    totalProducts /
-                    PRODUCTS_PER_PAGE
+        const totalProducts = displayProducts.length;
+
+
+        /* =================================================
+        UPDATE SEARCH RESULTS INFORMATION
+        ================================================= */
+
+        storeSearchResults.replaceChildren();
+
+        if (isSearching) {
+
+            const resultStrong = document.createElement("strong");
+
+            resultStrong.textContent =
+                totalProducts +
+                (
+                    totalProducts === 1
+                        ? " matching product"
+                        : " matching products"
+                );
+
+            storeSearchResults.appendChild(resultStrong);
+
+            storeSearchResults.appendChild(
+                document.createTextNode(
+                    " found across your store!"
                 )
             );
 
+            storeSearchResults.style.display = "block";
 
-        /*
-         * Protect page number.
-         */
+        } else {
+
+            storeSearchResults.style.display = "none";
+
+        }
+
+
+        /* =================================================
+        PAGINATION
+        ================================================= */
+
+        const totalPages = Math.max(
+            1,
+            Math.ceil(totalProducts / PRODUCTS_PER_PAGE)
+        );
+
 
         if (currentPage > totalPages) {
             currentPage = totalPages;
@@ -16686,25 +17369,23 @@ function flyProductToSubGroup(
         }
 
 
-        /*
-         * Current page products.
-         */
+        /* =================================================
+        GET PRODUCTS FOR CURRENT PAGE
+        ================================================= */
 
         const start =
-            (currentPage - 1) *
-            PRODUCTS_PER_PAGE;
-
+            (currentPage - 1) * PRODUCTS_PER_PAGE;
 
         const pageProducts =
-            currentProducts.slice(
+            displayProducts.slice(
                 start,
                 start + PRODUCTS_PER_PAGE
             );
 
 
-        /*
-         * Render products.
-         */
+        /* =================================================
+        RENDER PRODUCT CARDS
+        ================================================= */
 
         pageProducts.forEach(product => {
 
@@ -16715,25 +17396,22 @@ function flyProductToSubGroup(
         });
 
 
-        /*
-         * Navigation card only if
-         * there are MORE than 11 products.
-         */
+        /* =================================================
+        NAVIGATION CARD
+        ================================================= */
 
         if (totalProducts > PRODUCTS_PER_PAGE) {
 
             productGrid.appendChild(
-                createNavigationCard(
-                    totalPages
-                )
+                createNavigationCard(totalPages)
             );
 
         }
 
 
-        /*
-         * Count.
-         */
+        /* =================================================
+        PRODUCT COUNT
+        ================================================= */
 
         productsCount.textContent =
             totalProducts +
@@ -16744,9 +17422,9 @@ function flyProductToSubGroup(
             );
 
 
-        /*
-         * Navigation information.
-         */
+        /* =================================================
+        NAVIGATION INFORMATION
+        ================================================= */
 
         if (totalProducts > PRODUCTS_PER_PAGE) {
 
@@ -16758,8 +17436,11 @@ function flyProductToSubGroup(
 
             navigationCount.textContent =
                 totalProducts +
-                " products";
-
+                (
+                    totalProducts === 1
+                        ? " product"
+                        : " products"
+                );
 
             previousProducts.disabled =
                 currentPage === 1;
@@ -16770,17 +17451,53 @@ function flyProductToSubGroup(
         }
 
 
-        /*
-         * Empty group.
-         */
+        /* =================================================
+        EMPTY RESULTS
+        ================================================= */
 
         if (totalProducts === 0) {
 
-            productGrid.innerHTML = `
-                <div class="empty-products">
-                    No products available in this category.
-                </div>
-            `;
+            if (isSearching) {
+
+                const emptyMessage =
+                    document.createElement("div");
+
+                emptyMessage.className =
+                    "store-search-empty";
+
+                emptyMessage.innerHTML = `
+                    <i class="fa-solid fa-magnifying-glass"></i>
+
+                    <strong>No matching products found</strong>
+
+                    <p>
+                        Try another product name, category,
+                        group or keyword.
+                    </p>
+
+                    <button type="button">
+                        Clear search
+                    </button>
+                `;
+
+                emptyMessage
+                    .querySelector("button")
+                    .addEventListener(
+                        "click",
+                        clearStoreSearch
+                    );
+
+                productGrid.appendChild(emptyMessage);
+
+            } else {
+
+                productGrid.innerHTML = `
+                    <div class="empty-products">
+                        No products available in this category.
+                    </div>
+                `;
+
+            }
 
         }
 
@@ -18650,10 +19367,10 @@ document.addEventListener("DOMContentLoaded", function() {
     function closeCheckoutIfVisible() {
 
     const salesGrid =
-        document.querySelector("#salesDashMain .sales-grid");
+        document.querySelector("#sellerMain .sales-grid");
 
     const checkoutForm =
-        document.querySelector("#salesDashMain form.cardFSales");
+        document.querySelector("#sellerMain form.cardFSales");
 
     if (!salesGrid || !checkoutForm) {
         return false;

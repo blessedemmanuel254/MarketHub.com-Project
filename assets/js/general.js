@@ -803,7 +803,7 @@ function toggleSalesDash(fromGoBack = false) {
 
       const checkoutForm =
           document.querySelector(
-              "#salesDashMain form.cardFSales"
+              "#sellerMain form.cardFSales"
           );
 
 
@@ -3636,13 +3636,13 @@ function resetProductCalculator(card) {
 document.addEventListener("DOMContentLoaded", function () {
 
   const salesCounter =
-      document.querySelector("#salesDashMain .salesCounter");
+      document.querySelector("#sellerMain .salesCounter");
 
   const salesGrid =
-      document.querySelector("#salesDashMain .sales-grid");
+      document.querySelector("#sellerMain .sales-grid");
 
   const checkoutForm =
-      document.querySelector("#salesDashMain form.cardFSales");
+      document.querySelector("#sellerMain form.cardFSales");
 
 
   if (!salesCounter || !salesGrid || !checkoutForm) {
@@ -3938,14 +3938,8 @@ function openMeasuredProductCalculator(card) {
       updateAdjustmentControls(card);
     }
 
-    /*
-     * Determine popup position.
-     */
     positionAdjustPopup(card);
 
-    /*
-     * Close other popups.
-     */
     closeAllAdjustPopups();
 
     /*
@@ -3962,6 +3956,21 @@ function openMeasuredProductCalculator(card) {
 
     }
 }
+
+window.addEventListener("scroll", function() {
+
+    const activePopup =
+        document.querySelector(".adjust-popup.active");
+
+    if (!activePopup) return;
+
+    const card = activePopup.closest(".cardContainer");
+
+    if (card) {
+        positionAdjustPopup(card);
+    }
+
+}, true);
 
 /* =========================================================
    INITIALIZE
@@ -4694,222 +4703,86 @@ document.addEventListener(
   }
 );
 
-/* =========================================================
-POSITION ADJUST POPUP RELATIVE TO PRODUCT CARD
-========================================================= */
 function positionAdjustPopup(card) {
+    const popup = card.querySelector(".adjust-popup");
+    if (!popup) return;
 
-  const grid =
-      card.closest(".sales-grid");
+    const rect = card.getBoundingClientRect();
 
-  const popup =
-      card.querySelector(".adjust-popup");
+    const popupWidth = popup.offsetWidth || 315;
+    const popupHeight = popup.offsetHeight;
 
-  if (!grid || !popup) {
-      return;
-  }
+    const spacing = 10;
+    const edge = 10;
 
-  /*
-    * Remember the popup's current state.
-    */
-  const wasActive =
-      popup.classList.contains("active");
+    // Center popup relative to product card
+    let left = rect.left + (rect.width / 2) - (popupWidth / 2);
 
-  /*
-    * Temporarily make the popup measurable
-    * WITHOUT adding the "active" class.
-    *
-    * This is important because your CSS
-    * animation is attached to .active.
-    */
-  const originalDisplay =
-      popup.style.display;
+    // Keep popup within viewport
+    left = Math.max(edge, Math.min(left, window.innerWidth - popupWidth - edge));
 
-  const originalVisibility =
-      popup.style.visibility;
+    // Determine whether popup should open above or below
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
 
-  popup.style.visibility =
-      "hidden";
+    let top;
 
-  popup.style.display =
-      "block";
+    if (spaceBelow >= popupHeight + spacing || spaceBelow >= spaceAbove) {
+        top = rect.bottom + spacing;
+        popup.classList.remove("opens-above");
+    } else {
+        top = rect.top - popupHeight - spacing - 6;
+        popup.classList.add("opens-above");
+    }
 
-  /*
-    * Get dimensions.
-    */
-  const cardRect =
-      card.getBoundingClientRect();
+    // Keep popup within viewport
+    top = Math.max(edge, Math.min(top, window.innerHeight - popupHeight - edge));
 
-  const gridRect =
-      grid.getBoundingClientRect();
+    popup.style.left = `${left}px`;
+    popup.style.top = `${top}px`;
 
-  const popupRect =
-      popup.getBoundingClientRect();
+    // Position arrow toward the horizontal center of the product card
+    const cardCenter = rect.left + (rect.width / 2);
+    const arrowLeft = cardCenter - left - 11;
 
-  const popupWidth =
-      popupRect.width;
-
-  /*
-    * Product center relative
-    * to the card.
-    */
-  const cardCenter =
-      cardRect.width / 2;
-
-  /*
-    * Desired position:
-    * center popup over product.
-    */
-  let popupLeft =
-      cardCenter -
-      (popupWidth / 2);
-
-  /*
-    * =====================================================
-    * GRID BOUNDARIES
-    * =====================================================
-    */
-
-  const gridLeftRelative =
-      gridRect.left -
-      cardRect.left;
-
-  const gridRightRelative =
-      gridRect.right -
-      cardRect.left;
-
-  /*
-    * Minimum position.
-    */
-  const minLeft =
-      gridLeftRelative;
-
-  /*
-    * Maximum position.
-    */
-  const maxLeft =
-      gridRightRelative -
-      popupWidth;
-
-  /*
-    * Keep popup inside grid.
-    */
-  popupLeft =
-      Math.max(
-          minLeft,
-          Math.min(
-              popupLeft,
-              maxLeft
-          )
-      );
-
-  /*
-    * =====================================================
-    * APPLY HORIZONTAL POSITION
-    * =====================================================
-    */
-
-  popup.style.left =
-      popupLeft + "px";
-
-  popup.style.right =
-      "auto";
-
-  /*
-    * IMPORTANT:
-    *
-    * DO NOT set:
-    *
-    * popup.style.transform = "none";
-    *
-    * because your CSS animation may use
-    * transform.
-    */
-
-  /*
-    * =====================================================
-    * POSITION ARROW
-    * =====================================================
-    */
-
-  let arrowLeft =
-      cardCenter -
-      popupLeft;
-
-  /*
-    * Keep arrow inside popup.
-    */
-  const arrowPadding =
-      18;
-
-  arrowLeft =
-      Math.max(
-          arrowPadding,
-          Math.min(
-              arrowLeft,
-              popupWidth -
-              arrowPadding
-          )
-      );
-
-  popup.style.setProperty(
-      "--popup-arrow-left",
-      arrowLeft + "px"
-  );
-
-  /*
-    * Restore original inline styles.
-    */
-  popup.style.visibility =
-      originalVisibility;
-
-  popup.style.display =
-      originalDisplay;
-
-  /*
-    * Do NOT touch .active.
-    *
-    * The caller controls whether the
-    * popup is open.
-    */
+    popup.style.setProperty(
+        "--arrow-left",
+        `${Math.max(12, Math.min(arrowLeft, popupWidth - 28))}px`
+    );
 }
 
 /* =========================================================
-  CLOSE ADJUST POPUP WHEN CLICKING ANYWHERE OUTSIDE IT
-  ========================================================= */
+   CLOSE OLD POPUP WHEN CLICKING A DIFFERENT PRODUCT CARD
+   ========================================================= */
 
 document.addEventListener("click", function (event) {
 
-/*
-  * Check whether the click happened inside
-  * an adjust popup.
-  */
-const clickedInsidePopup =
-  event.target.closest(".adjust-popup");
+    const clickedInsidePopup = event.target.closest(".adjust-popup");
+    const clickedCard = event.target.closest(".cardContainer");
 
+    // Clicking inside the currently open calculator:
+    // Do not close it.
+    if (clickedInsidePopup) {
+        return;
+    }
 
-/*
-  * If the click was inside the popup,
-  * do nothing.
-  */
-if (clickedInsidePopup) {
-  return;
-}
+    // Get all currently active calculators.
+    const activePopups = document.querySelectorAll(".adjust-popup.active");
 
+    activePopups.forEach(function (popup) {
 
-/*
-  * Click was outside the popup.
-  * Close every currently open popup.
-  */
-document
-  .querySelectorAll(".adjust-popup.active")
-  .forEach(function (popup) {
+        const popupCard = popup.closest(".cardContainer");
 
-    popup.classList.remove("active");
+        // Close the popup if the user clicked a different card
+        // OR clicked anywhere outside the cards.
+        if (!clickedCard || clickedCard !== popupCard) {
+            popup.classList.remove("active");
+            popup.classList.remove("opens-above");
+        }
 
-  });
+    });
 
-});
+}, true);
 
 function updateEmptyListMessage() {
 
@@ -5654,18 +5527,451 @@ document.addEventListener('DOMContentLoaded', function () {
 
 });
 
+
+/* ============================================================
+   MAKETHUB SELLER POS
+   SEARCH ACROSS THE ENTIRE STORE
+============================================================ */
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    const searchInputs = [
+        ...document.querySelectorAll(
+            'main#sellerMain [data-store-search]'
+        )
+    ];
+
+    const clearButtons = [
+        ...document.querySelectorAll(
+            'main#sellerMain [data-clear-store-search]'
+        )
+    ];
+
+    const productsGrid = document.getElementById(
+        'salesProductsGrid'
+    );
+
+    const resultsContainer = document.getElementById(
+        'storeSearchResults'
+    );
+
+    const resultsText = document.getElementById(
+        'storeSearchResultsText'
+    );
+
+    const emptyMessage = document.getElementById(
+        'storeSearchEmpty'
+    );
+
+    const navigationCard = document.getElementById(
+        'salesProductsNavigationCard'
+    );
+
+    const resetButton = document.getElementById(
+        'resetStoreSearch'
+    );
+
+    if (!productsGrid || !searchInputs.length) return;
+
+    /*
+    ============================================================
+        GET ALL PRODUCT CARDS
+    ============================================================
+    */
+
+    const productCards = [
+        ...productsGrid.querySelectorAll('.cardContainer')
+    ];
+
+    /*
+       Remember existing visibility.
+
+       This allows the previous group/subgroup and pagination
+       display to be restored when search is cleared.
+    */
+
+    const originalVisibility = new Map();
+
+    productCards.forEach(card => {
+
+        originalVisibility.set(card, {
+            display: card.style.display,
+            hidden: card.hidden
+        });
+
+    });
+
+    const originalNavigationDisplay = navigationCard
+        ? navigationCard.style.display
+        : '';
+
+    /*
+    ============================================================
+        NORMALIZE SEARCH TEXT
+    ============================================================
+    */
+
+    function normalize(value) {
+
+        return String(value || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+
+    }
+
+    /*
+    ============================================================
+        BUILD PRODUCT SEARCHABLE CONTENT
+    ============================================================
+    */
+
+    function getProductSearchText(card) {
+
+        const searchableFields = [
+
+            card.dataset.productName,
+
+            card.dataset.productId,
+
+            card.dataset.searchName,
+
+            card.dataset.searchCategory,
+
+            card.dataset.searchBrand,
+
+            card.dataset.searchSku,
+
+            card.dataset.searchBarcode,
+
+            card.dataset.unit,
+
+            card.textContent
+
+        ];
+
+        return normalize(searchableFields.join(' '));
+
+    }
+
+    /*
+    ============================================================
+        RESTORE ORIGINAL STORE DISPLAY
+    ============================================================
+    */
+
+    function restoreStore() {
+
+        productCards.forEach(card => {
+
+            const original = originalVisibility.get(card);
+
+            card.style.display = original.display;
+
+            card.hidden = original.hidden;
+
+            card.classList.remove('store-search-hidden');
+
+        });
+
+        if (navigationCard) {
+
+            navigationCard.style.display =
+                originalNavigationDisplay;
+
+            navigationCard.classList.remove(
+                'store-search-hidden'
+            );
+
+        }
+
+        if (resultsContainer) {
+            resultsContainer.style.display = 'none';
+        }
+
+        if (emptyMessage) {
+            emptyMessage.style.display = 'none';
+        }
+
+    }
+
+    /*
+    ============================================================
+        UPDATE CLEAR BUTTONS
+    ============================================================
+    */
+
+    function updateClearButtons(value) {
+
+        clearButtons.forEach(button => {
+
+            button.classList.toggle(
+                'show',
+                value.length > 0
+            );
+
+        });
+
+    }
+
+    /*
+    ============================================================
+        SEARCH ENGINE
+    ============================================================
+    */
+
+    function performStoreSearch(value) {
+
+        const query = normalize(value);
+
+        updateClearButtons(query);
+
+        /*
+           No search term:
+           Restore original group and pagination state.
+        */
+
+        if (!query) {
+
+            restoreStore();
+
+            return;
+
+        }
+
+        /*
+           Split multiple words.
+
+           Example:
+           "blue cotton"
+
+           Both words must exist in the product information.
+        */
+
+        const keywords = query.split(/\s+/).filter(Boolean);
+
+        let matchedCount = 0;
+
+        /*
+           Temporarily reveal all products.
+
+           This allows searching beyond the currently selected
+           custom group, subgroup or pagination page.
+        */
+
+        productCards.forEach(card => {
+
+            card.hidden = false;
+
+            const searchableText = getProductSearchText(card);
+
+            const matches = keywords.every(keyword =>
+                searchableText.includes(keyword)
+            );
+
+            if (matches) {
+
+                card.style.setProperty(
+                    'display',
+                    '',
+                    'important'
+                );
+
+                card.classList.remove('store-search-hidden');
+
+                matchedCount++;
+
+            } else {
+
+                card.style.setProperty(
+                    'display',
+                    'none',
+                    'important'
+                );
+
+                card.classList.add('store-search-hidden');
+
+            }
+
+        });
+
+        /*
+           Hide pagination while displaying search results.
+        */
+
+        if (navigationCard) {
+
+            navigationCard.style.setProperty(
+                'display',
+                'none',
+                'important'
+            );
+
+        }
+
+        /*
+           Hide the PHP empty-store message while searching.
+        */
+
+        const phpEmptyMessage = productsGrid.querySelector(
+            '.sales-empty-products'
+        );
+
+        if (phpEmptyMessage) {
+            phpEmptyMessage.style.display = 'none';
+        }
+
+        /*
+           Display number of matching products.
+        */
+
+        if (resultsContainer) {
+
+            resultsContainer.style.display = 'block';
+
+        }
+
+        if (resultsText) {
+
+            resultsText.textContent =
+                matchedCount === 1
+                    ? '1 matching product found!'
+                    : matchedCount + ' matching products found!';
+
+        }
+
+        /*
+           No matching products.
+        */
+
+        if (emptyMessage) {
+
+            emptyMessage.style.display =
+                matchedCount === 0 ? 'block' : 'none';
+
+        }
+
+    }
+
+    /*
+    ============================================================
+        SYNCHRONIZE DESKTOP AND MOBILE SEARCH
+    ============================================================
+    */
+
+    searchInputs.forEach(input => {
+
+        input.addEventListener('input', function () {
+
+            /*
+               Synchronize both search boxes.
+            */
+
+            searchInputs.forEach(otherInput => {
+
+                if (otherInput !== input) {
+
+                    otherInput.value = input.value;
+
+                }
+
+            });
+
+            performStoreSearch(input.value);
+
+        });
+
+        input.addEventListener('focus', function () {
+
+            searchInputs.forEach(otherInput => {
+
+                if (otherInput !== input) {
+
+                    otherInput.value = input.value;
+
+                }
+
+            });
+
+        });
+
+    });
+
+    /*
+    ============================================================
+        CLEAR SEARCH
+    ============================================================
+    */
+
+    function clearStoreSearch() {
+
+        searchInputs.forEach(input => {
+
+            input.value = '';
+
+        });
+
+        performStoreSearch('');
+
+    }
+
+    clearButtons.forEach(button => {
+
+        button.addEventListener('click', clearStoreSearch);
+
+    });
+
+    if (resetButton) {
+
+        resetButton.addEventListener(
+            'click',
+            clearStoreSearch
+        );
+
+    }
+
+    /*
+    ============================================================
+        ESCAPE KEY
+    ============================================================
+    */
+
+    searchInputs.forEach(input => {
+
+        input.addEventListener('keydown', function(e) {
+
+            if (e.key === 'Escape') {
+
+                clearStoreSearch();
+
+                input.blur();
+
+            }
+
+        });
+
+    });
+
+});
+
+
 /* =========================================================
   PRICE INPUT MESSAGES
   ========================================================= */
 
 const buyingPrice = document.getElementById("buyingPrice");
 const sellingPrice = document.getElementById("sellingPrice");
+const originalPrice = document.getElementById("originalPrice");
 
 const buyingPriceMessage =
   document.getElementById("buyingPriceMessage");
 
 const sellingPriceMessage =
   document.getElementById("sellingPriceMessage");
+
+const originalPriceMessage =
+  document.getElementById("originalPriceMessage");
 
 
 if (buyingPrice && buyingPriceMessage) {
@@ -5692,6 +5998,366 @@ if (sellingPrice && sellingPriceMessage) {
   });
 
 }
+
+if (originalPrice && originalPriceMessage) {
+
+  originalPrice.addEventListener("focus", function () {
+      originalPriceMessage.style.display = "block";
+  });
+
+  originalPrice.addEventListener("blur", function () {
+      originalPriceMessage.style.display = "none";
+  });
+
+}
+
+
+(function () {
+    'use strict';
+
+    // =====================================================
+    // 1. DOM ELEMENTS
+    // =====================================================
+
+    const form = document.querySelector('form[enctype="multipart/form-data"]');
+
+    if (!form) return;
+
+    const radios = form.querySelectorAll(
+        'input[name="representation"]'
+    );
+
+    const imageOption = document.getElementById('repImageOption');
+    const colorOption = document.getElementById('repColorOption');
+    const shapeOption = document.getElementById('repShapeOption');
+
+    const colorPanel = document.getElementById('colorPanel');
+    const shapePanel = document.getElementById('shapePanel');
+
+    const colorPicker = document.getElementById('colorPicker');
+    const colorValue = document.getElementById('colorValue');
+
+    const shapeButtons = form.querySelectorAll('.shape-btn');
+
+    const photoInput = document.getElementById('representationPhoto');
+    const photoPreview = document.getElementById('photoPreview');
+    const photoPreviewImage = document.getElementById('photoPreviewImage');
+    const removePhoto = document.getElementById('removePhoto');
+
+    // =====================================================
+    // 2. HIDDEN INPUTS FOR BACKEND SUBMISSION
+    // =====================================================
+
+    function createHiddenInput(name, id) {
+
+        let input = form.querySelector('#' + id);
+
+        if (!input) {
+            input = document.createElement('input');
+
+            input.type = 'hidden';
+            input.name = name;
+            input.id = id;
+
+            form.appendChild(input);
+        }
+
+        return input;
+    }
+
+    const colorInput = createHiddenInput(
+        'representation_color',
+        'representationColorValue'
+    );
+
+    const shapeInput = createHiddenInput(
+        'representation_shape',
+        'representationShapeValue'
+    );
+
+    // =====================================================
+    // 3. DEFAULT REPRESENTATION VALUES
+    // =====================================================
+
+    let selectedShape = 'circle';
+    let previewObjectURL = null;
+
+    colorInput.value = colorPicker
+        ? colorPicker.value.toUpperCase()
+        : '#3D6CE0';
+
+    shapeInput.value = selectedShape;
+
+    // =====================================================
+    // 4. REPRESENTATION SWITCHING
+    // =====================================================
+
+    function updateRepresentation(value) {
+
+        // Remove active states
+        [imageOption, colorOption, shapeOption].forEach(option => {
+            if (option) option.classList.remove('active');
+        });
+
+        // Hide color and shape panels
+        colorPanel?.classList.add('hidden');
+        shapePanel?.classList.add('hidden');
+
+        // Hide image-specific content
+        if (imageOption) {
+
+            imageOption.querySelectorAll(
+                '.photo-buttons, #photoPreview, .note'
+            ).forEach(element => {
+                element.classList.add('hidden');
+            });
+
+        }
+
+        // Activate selected representation
+        switch (value) {
+
+            case 'image':
+
+                imageOption?.classList.add('active');
+
+                if (imageOption) {
+                    imageOption.querySelectorAll(
+                        '.photo-buttons, #photoPreview, .note'
+                    ).forEach(element => {
+                        element.classList.remove('hidden');
+                    });
+                }
+
+                break;
+
+            case 'color':
+
+                colorOption?.classList.add('active');
+
+                colorPanel?.classList.remove('hidden');
+
+                break;
+
+            case 'shape':
+
+                shapeOption?.classList.add('active');
+
+                shapePanel?.classList.remove('hidden');
+
+                break;
+        }
+    }
+
+    // Listen to representation radio buttons
+    radios.forEach(radio => {
+
+        radio.addEventListener('change', function () {
+
+            if (this.checked) {
+                updateRepresentation(this.value);
+            }
+
+        });
+
+    });
+
+    // =====================================================
+    // 5. IMAGE PREVIEW
+    // =====================================================
+
+    function showImagePreview(file) {
+
+        if (!file) return;
+
+        // Validate file type
+        const allowedTypes = [
+            'image/jpeg',
+            'image/png',
+            'image/webp'
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+
+            notify('Only JPG, PNG and WEBP images are allowed.');
+
+            photoInput.value = '';
+
+            return;
+        }
+
+        // Maximum 10MB
+        if (file.size > 10 * 1024 * 1024) {
+
+            notify('Image must not exceed 10MB.');
+
+            photoInput.value = '';
+
+            return;
+        }
+
+        // Release previous preview URL
+        if (previewObjectURL) {
+            URL.revokeObjectURL(previewObjectURL);
+        }
+
+        previewObjectURL = URL.createObjectURL(file);
+
+        photoPreviewImage.src = previewObjectURL;
+
+        photoPreview.style.display = 'block';
+
+        photoPreview.classList.remove('hidden');
+    }
+
+    if (photoInput) {
+
+        photoInput.addEventListener('change', function () {
+
+            const file = this.files[0];
+
+            if (file) {
+                showImagePreview(file);
+            }
+
+        });
+
+    }
+
+    // =====================================================
+    // 6. REMOVE SELECTED IMAGE
+    // =====================================================
+
+    if (removePhoto) {
+
+        removePhoto.addEventListener('click', function () {
+
+            if (photoInput) {
+                photoInput.value = '';
+            }
+
+            photoPreviewImage.src = '';
+
+            photoPreview.style.display = 'none';
+
+            photoPreview.classList.add('hidden');
+
+            if (previewObjectURL) {
+
+                URL.revokeObjectURL(previewObjectURL);
+
+                previewObjectURL = null;
+            }
+
+        });
+
+    }
+
+    // =====================================================
+    // 7. COLOR PICKER
+    // =====================================================
+
+    function updateColor() {
+
+        if (!colorPicker) return;
+
+        const selectedColor = colorPicker.value.toUpperCase();
+
+        if (colorValue) {
+            colorValue.textContent = selectedColor;
+        }
+
+        colorInput.value = selectedColor;
+    }
+
+    if (colorPicker) {
+
+        colorPicker.addEventListener('input', updateColor);
+
+        // Initial color
+        updateColor();
+    }
+
+    // =====================================================
+    // 8. SHAPE SELECTOR
+    // =====================================================
+
+    shapeButtons.forEach(button => {
+
+        button.addEventListener('click', function () {
+
+            // Remove previous selection
+            shapeButtons.forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // Activate selected shape
+            this.classList.add('active');
+
+            selectedShape = this.dataset.shape;
+
+            // Store selected shape for PHP
+            shapeInput.value = selectedShape;
+
+        });
+
+    });
+
+    // =====================================================
+    // 9. NOTIFICATION HELPER
+    // =====================================================
+
+    function notify(message) {
+
+        if (typeof window.showNotification === 'function') {
+
+            window.showNotification(message, 3000, 'warning');
+
+        } else if (typeof window.showToast === 'function') {
+
+            window.showToast(message);
+
+        } else {
+
+            console.warn(message);
+
+        }
+    }
+
+    // =====================================================
+    // 10. FORM SUBMISSION DATA
+    // =====================================================
+
+    form.addEventListener('submit', function () {
+
+        const selectedRadio = form.querySelector(
+            'input[name="representation"]:checked'
+        );
+
+        if (!selectedRadio) return;
+
+        // Synchronize values before PHP receives the form
+        colorInput.value = colorPicker
+            ? colorPicker.value.toUpperCase()
+            : '';
+
+        shapeInput.value = selectedShape;
+
+    });
+
+    // =====================================================
+    // 11. INITIALIZE REPRESENTATION
+    // =====================================================
+
+    const initiallySelected = form.querySelector(
+        'input[name="representation"]:checked'
+    );
+
+    updateRepresentation(
+        initiallySelected ? initiallySelected.value : 'image'
+    );
+
+})();
 
 /* =========================================================
    ORDER SHEET
