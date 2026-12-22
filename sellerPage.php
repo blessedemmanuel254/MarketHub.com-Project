@@ -2443,51 +2443,6 @@ if (
     exit;
 }
 
-// =========================================================
-// LOAD PRODUCT FOR EDITING
-// =========================================================
-
-$editProductId = isset($_GET['edit_product_id'])
-    ? (int) $_GET['edit_product_id']
-    : 0;
-
-$editMode = $editProductId > 0;
-
-if ($editMode) {
-
-    foreach ($products as $product) {
-
-        if ((int) $product['product_id'] === $editProductId) {
-
-            $productName          = $product['product_name'];
-
-            /* COMPANY CATEGORY */
-            $category             = $product['category'];
-
-            /* CUSTOM GROUP */
-            $customCategoryId     =
-                isset($product['custom_category_id'])
-                    ? (int)$product['custom_category_id']
-                    : 0;
-
-            /* SUB GROUP */
-            $customSubcategoryId  =
-                isset($product['custom_subcategory_id'])
-                    ? (int)$product['custom_subcategory_id']
-                    : 0;
-
-            $buyingPrice          = $product['buying_price'];
-            $sellingPrice         = $product['selling_price'];
-            $stock                = $product['stock_quantity'];
-            
-            $unit                 = $product['unit'];
-            $currentImagePath     = $product['image_path'];
-
-            break;
-        }
-    }
-}
-
 /* ---------- FORMAT BUSINESS NAME ---------- */
 $businessName = trim($businessName);
 
@@ -2536,6 +2491,33 @@ $unit      = '';
 $buyingPrice       = '';
 $sellingPrice       = '';
 $stock       = '';
+// Product representation
+$representation = 'image';
+$productColor = '';
+$productShape = '';
+
+// =====================================================
+// PRODUCT REPRESENTATION
+// =====================================================
+
+$representation = trim($_POST['representation'] ?? '');
+
+$productColor = strtoupper(
+    trim($_POST['product_color'] ?? '')
+);
+
+$productShape = trim(
+    $_POST['product_shape'] ?? ''
+);
+
+// Initialize image-related values
+$filePath = null;
+$imgHash = null;
+$imgPhash = null;
+
+$newWidth = null;
+$newHeight = null;
+$fileSizeKB = null;
 
 $editMode = false;
 $editProductId = null;
@@ -2614,31 +2596,95 @@ if ($unit === 'Each') {
 /* ---------- BASIC VALIDATION ---------- */
 
 if ($productName === '') {
-$error = "Product name is required!";
+
+    $error = "Product name is required!";
+
 }
 elseif ($category === '') {
-$error = "Please select a category!";
+
+    $error = "Please select a category!";
+
 }
 elseif ($saleType === '') {
-$error = "Please select a sale type!";
+
+    $error = "Please select a sale type!";
+
 }
 elseif ($unit === '') {
-$error = "Please select a unit!";
+
+    $error = "Please select a unit!";
+
 }
 elseif ($buyingPrice > $sellingPrice) {
-$error = "Buying price must be less than selling price!";
+
+    $error = "Buying price must be less than selling price!";
+
 }
 elseif ($buyingPrice <= 0) {
-$error = "Buying must be greater than zero!";
+
+    $error = "Buying must be greater than zero!";
+
 }
 elseif ($sellingPrice <= 0) {
-$error = "Selling price must be greater than zero!";
+
+    $error = "Selling price must be greater than zero!";
+
 }
 elseif ($stock < 0) {
-$error = "Stock cannot be negative!";
+
+    $error = "Stock cannot be negative!";
+
 }
-elseif (!isset($_FILES['photo']) || $_FILES['photo']['error'] !== 0) {
-$error = "Please upload a product image!";
+
+/* =========================================================
+   REPRESENTATION VALIDATION
+========================================================= */
+
+elseif (!in_array($representation, ['image', 'color', 'shape'], true)) {
+
+    $error = "Add a product representation.";
+
+}
+
+/* IMAGE REPRESENTATION */
+
+elseif (
+    $representation === 'image' &&
+    (
+        !isset($_FILES['photo']) ||
+        $_FILES['photo']['error'] !== UPLOAD_ERR_OK ||
+        empty($_FILES['photo']['tmp_name'])
+    )
+) {
+
+    $error = "Add a product representation.";
+
+}
+
+/* COLOR REPRESENTATION */
+
+elseif (
+    $representation === 'color' &&
+    !preg_match('/^#[0-9A-F]{6}$/i', $productColor)
+) {
+
+    $error = "Add a product representation.";
+
+}
+
+/* SHAPE REPRESENTATION */
+
+elseif (
+    $representation === 'shape' &&
+    !in_array(
+        $productShape,
+        ['circle', 'square', 'triangle', 'diamond', 'star'],
+        true
+    )
+) {
+
+    $error = "Add a product representation.";
+
 }
 if ($saleType === 'Each') {
   $unit = 'Each';
@@ -2675,7 +2721,7 @@ $stmt->close();
 
 /* ---------- IMAGE VALIDATION ---------- */
 
-if (empty($error)) {
+if (empty($error) && $representation === 'image') {
 
 $fileTmp  = $_FILES['photo']['tmp_name'];
 $fileSize = $_FILES['photo']['size'];
@@ -2710,7 +2756,7 @@ if ($width < 400 || $height < 400) {
 
 /* ---------- LOAD + CORRECT IMAGE ORIENTATION ---------- */
 
-if (empty($error)) {
+if (empty($error) && $representation === 'image') {
 
   switch ($mime) {
 
@@ -2769,7 +2815,7 @@ if (empty($error)) {
 
 /* ---------- RESIZE CORRECTED IMAGE ---------- */
 
-if (empty($error)) {
+if (empty($error) && $representation === 'image') {
 
   /*
     * IMPORTANT:
@@ -2853,7 +2899,7 @@ if (empty($error)) {
 
 /* ---------- FAST DUPLICATE CHECK (MD5) ---------- */
 
-if (empty($error)) {
+if (empty($error) && $representation === 'image') {
 
 $stmt = $conn->prepare("
 SELECT product_id
@@ -2877,7 +2923,7 @@ $stmt->close();
 
 /* ---------- VISUAL DUPLICATE CHECK (pHash) ---------- */
 
-if (empty($error)) {
+if (empty($error) && $representation === 'image') {
 
 $stmt = $conn->prepare("
 SELECT image_phash
@@ -2907,7 +2953,7 @@ $stmt->close();
 
 /* ---------- SAVE IMAGE IF NO DUPLICATE ---------- */
 
-if (empty($error)) {
+if (empty($error) && $representation === 'image') {
 
 $uploadDir = 'uploads/products/';
 
@@ -2927,6 +2973,8 @@ $fileSizeKB = round(filesize($filePath)/1024);
 
 imagedestroy($canvas);
 imagedestroy($source);
+
+
 /*
 =========================================================
 HANDLE CUSTOM GROUP DURING PRODUCT ADD
@@ -3103,7 +3151,30 @@ else {
    INSERT PRODUCT ONLY IF THERE IS NO ERROR
 ========================================================= */
 
+
+/* =========================================================
+   INSERT PRODUCT
+========================================================= */
+
 if (empty($error)) {
+
+    // Image representation stores image metadata.
+    // Color and shape representations store NULL image metadata.
+
+    $imageFormat = ($representation === 'image')
+        ? 'webp'
+        : null;
+
+    $savedImagePath = $filePath;
+
+    $savedColor = ($representation === 'color')
+        ? $productColor
+        : null;
+
+    $savedShape = ($representation === 'shape')
+        ? $productShape
+        : null;
+
 
     $stmt = $conn->prepare("
         INSERT INTO productservicesrentals
@@ -3117,63 +3188,92 @@ if (empty($error)) {
             buying_price,
             selling_price,
             stock_quantity,
+
             image_path,
             image_width,
             image_height,
             image_size_kb,
             image_format,
             image_hash,
-            image_phash
+            image_phash,
+
+            representation,
+            product_color,
+            product_shape
         )
         VALUES
         (
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'webp', ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?
         )
     ");
 
     if (!$stmt) {
-        die("Prepare failed: " . $conn->error);
+
+        $error = "Database preparation failed: " . $conn->error;
+
+    }
+    else {
+
+        $stmt->bind_param(
+            "ississdddsiiissssss",
+
+            $user_id,
+            $productName,
+            $category,
+            $customCategoryId,
+            $saleType,
+            $unit,
+            $buyingPrice,
+            $sellingPrice,
+            $stock,
+
+            $savedImagePath,
+            $newWidth,
+            $newHeight,
+            $fileSizeKB,
+            $imageFormat,
+            $imgHash,
+            $imgPhash,
+
+            $representation,
+            $savedColor,
+            $savedShape
+        );
+
+        if ($stmt->execute()) {
+
+            $success = "Product added successfully! <span class='redirect-msg'></span>";
+
+            // Reset form variables
+            $productName = '';
+            $category = '';
+            $customCategoryId = null;
+            $newCustomCategory = '';
+
+            $saleType = '';
+            $unit = '';
+
+            $buyingPrice = '';
+            $sellingPrice = '';
+            $stock = '';
+
+            $representation = 'image';
+            $productColor = '';
+            $productShape = '';
+
+        }
+        else {
+
+            $error = "Failed to add product: " . $stmt->error;
+
+        }
+
+        $stmt->close();
+
     }
 
-    $stmt->bind_param(
-        "ississdddsiiiss",
-        $user_id,
-        $productName,
-        $category,
-        $customCategoryId,
-        $saleType,
-        $unit,
-        $buyingPrice,
-        $sellingPrice,
-        $stock,
-        $filePath,
-        $newWidth,
-        $newHeight,
-        $fileSizeKB,
-        $imgHash,
-        $imgPhash
-    );
-
-    if ($stmt->execute()) {
-
-        $success = "Product added successfully! <span class='redirect-msg'></span>";
-
-        $productName = '';
-        $category = '';
-        $customCategoryId = null;
-        $newCustomCategory = '';
-        $saleType = '';
-        $unit = '';
-        $buyingPrice = '';
-        $sellingPrice = '';
-        $stock = '';
-
-    } else {
-
-        die($stmt->error);
-    }
-
-    $stmt->close();
 }
 
 }
@@ -6599,6 +6699,467 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
 
             <img src="<?php echo $qrImageUrl; ?>" width="150" style="border:5px solid #eee;">
           </div> -->
+
+
+          <div id="products" class="tab-panel">
+            <div class="tab-top">
+              <button id="restockBtn">
+                <span>Restock</span>&nbsp;<i class="fa-solid fa-warehouse"></i>
+              </button>
+                <div class="search-box">
+                    <span class="search-icon">⌕</span>
+
+                    <input
+                        type="search"
+                        class="storeSearchInput"
+                        data-store-search
+                        placeholder="Search products in your store..."
+                        autocomplete="off"
+                    >
+
+                    <div
+                        type="button"
+                        class="search-clear"
+                        data-clear-store-search
+                        aria-label="Clear search"
+                    >✕</div>
+                </div>
+              <button onclick="toggleProductsAdd(true)">
+                <i class="fa fa-plus"></i>&nbsp;<span>Add&nbsp;Product</span>
+              </button>
+
+            </div>
+            
+            <div class="search-box search-box-mobile">
+                <span class="search-icon">⌕</span>
+
+                <input
+                    type="search"
+                    class="storeSearchInput"
+                    data-store-search
+                    placeholder="Search products in your store..."
+                    autocomplete="off"
+                >
+
+                <button
+                    type="button"
+                    class="search-clear"
+                    data-clear-store-search
+                    aria-label="Clear search"
+                >✕</button>
+            </div>
+            
+            <div class="store-page" id="myStorePage">
+              
+
+              <div class="categorical-navigation"> 
+                <!-- =================================================
+                  COMPANY CATEGORY
+                ================================================== --> 
+                <div
+                    class="category-side company-side"
+                    id="companyCategorySide">
+
+
+                    <button
+                        type="button"
+                        class="category-crumb"
+                        id="companyCategoryButton">
+
+                        <span id="companyCategoryText">
+                          HOME ITEMS
+                        </span>
+                        <span class="category-arrow"></span>
+                    </button>
+
+
+                    <!-- COMPANY POPUP -->
+
+                    <div class="category-popup company-popup">
+
+                        <div class="popup-title">
+                          General Categories
+                        </div>
+                        <?php
+
+                        /*
+                        * Your company categories can remain
+                        * whatever your existing system uses.
+                        */
+
+                        $companyCategories = [
+                            'HOME ITEMS',
+                            'FASHION',
+                            'FOOD',
+                            'STATIONERY',
+                            'ELECTRONICS',
+                            'BEAUTY'
+                        ];
+
+                        foreach ($companyCategories as $index => $company):
+
+                        ?>
+
+                            <button
+                                type="button"
+                                class="category-option <?= $index === 0 ? 'active' : '' ?>"
+                                data-company="<?= htmlspecialchars($company) ?>">
+
+                                <?= htmlspecialchars($company) ?>
+
+                            </button>
+
+                        <?php endforeach; ?>
+                    </div>
+
+                </div>
+
+
+                <!-- CHEVRON -->
+
+                <div class="category-separator"></div>
+
+
+                <!-- =================================================
+                      SELLER CUSTOM CATEGORY
+                ================================================== -->
+
+                <div
+                    class="category-side seller-side"
+                    id="sellerCategorySide">
+
+                    <button
+                        type="button"
+                        class="category-crumb"
+                        id="sellerCategoryButton">
+
+                        <span id="sellerCategoryText">
+                            All
+                        </span>
+
+                        <span class="category-arrow"></span>
+
+                    </button>
+
+
+                    <!-- SELLER POPUP -->
+
+                    <div class="category-popup seller-popup">
+                      <div class="popup-title">
+                          Custom Categories
+                      </div>
+                      <div id="sellerCategoryOptions"></div>
+                    </div>
+
+                </div>
+
+              </div>
+
+
+
+              <!-- =====================================================
+                  MINI NAVIGATION
+              ====================================================== -->
+
+              <div class="mini-navigation-wrapper">
+
+                <div class="mini-navigation-scroll">
+
+                    <nav
+                      class="mini-navigation"
+                      id="miniNavigation">
+
+                      <button type="button" class="mini-nav-item active" data-category-id="all">
+
+                        All
+
+                      </button>
+
+                      <button class="subgrou-add-btn">
+                        <i class="fa fa-plus"></i>Add sub group
+                      </button>
+                      
+                      <!-- SLIDING INDICATOR -->
+                      <span
+                          class="mini-nav-indicator"
+                          id="miniNavIndicator">
+                      </span>
+                    </nav>
+                </div>
+              </div>
+              <!-- =====================================================
+                  PRODUCTS HEADER
+              ====================================================== -->
+              <div class="products-header">
+
+                <h2
+                    class="products-title"
+                    id="productsTitle">
+
+                    All Products
+
+                </h2>
+
+                <span
+                    class="products-count"
+                    id="productsCount">
+
+                    0 products
+
+                </span>
+
+              </div>
+            </div>
+
+            <!-- PRODUCTS GRID -->
+            <div class="products-grid" id="productsGrid">
+              <?php if (!empty($products)): ?>
+                <?php foreach ($products as $product): ?>
+                    .
+                
+                  <div class="subMvFlder">
+                    <div class="card-contain"
+                        data-product-id="<?= (int) $product['product_id'] ?>"
+                        data-company-category="<?= htmlspecialchars($product['category'], ENT_QUOTES, 'UTF-8') ?>"
+                        data-custom-category-id="<?= (int)($product['custom_category_id'] ?? 0) ?>"
+                        data-custom-subcategory-id="<?= (int)($product['custom_subcategory_id'] ?? 0) ?>">
+                    
+                    <div class="card">
+                      <img src="<?= htmlspecialchars($product['image_path']) ?>" loading="lazy" decoding="async" alt="<?= htmlspecialchars($product['product_name']) ?>">
+                      <div class="card-body">
+                        <div class="price buying">KES <?= number_format($product['buying_price'], 2) ?></div>
+                        <div class="price">KES <?= number_format($product['selling_price'], 2) ?></div>
+                        <div class="perDiv">
+                            <?php if (strcasecmp(trim($product['unit']), 'Each') === 0): ?>
+                                Each
+                            <?php else: ?>
+                                Per <?= htmlspecialchars($product['unit']) ?>
+                            <?php endif; ?>
+                        </div>
+                        <div class="stock <?= ((float)$product['stock_quantity'] > 5) ? 'in-stock' : (((float)$product['stock_quantity'] > 0) ? 'low-stock' : 'out-stock') ?>">
+                            <?php
+                            $stockP = (float)$product['stock_quantity'];
+
+                            if ($stockP >= 100) {
+
+                                echo '<strong>99+</strong>';
+
+                            } elseif ($stockP <= 0) {
+
+                                echo '<strong>0</strong>';
+
+                            } else {
+
+                                // Get the whole-number part
+                                $whole = (int)$stockP;
+
+                                // Get the decimal part without rounding the stock itself
+                                $decimal = $stockP - $whole;
+
+                                // Convert decimal to quarter
+                                if ($decimal >= 0.875) {
+                                    $whole++;
+                                    $fractionText = '';
+
+                                } elseif ($decimal >= 0.625) {
+                                    $fractionText = '¾';
+
+                                } elseif ($decimal >= 0.375) {
+                                    $fractionText = '½';
+
+                                } elseif ($decimal >= 0.125) {
+                                    $fractionText = '¼';
+
+                                } else {
+                                    $fractionText = '';
+                                }
+
+                                if ($whole === 0) {
+                                    $displayStock = $fractionText ?: '0';
+                                } else {
+                                    $displayStock = $whole . $fractionText;
+                                }
+
+                                echo '<strong>' . htmlspecialchars($displayStock) . '</strong>';
+                            }
+                            ?>
+                        </div>
+                      </div>
+                      <div class="card-actions">
+                        <a href="/sellerPage?edit_product_id=<?= $product['product_id'] ?>" class="edit">
+                          <i class="fa fa-pen"></i>
+                        </a>
+                        <form method="POST" onsubmit="return confirm('Are you sure you want to delete this product?')">
+                          <input type="hidden" name="delete_product_id" value="<?= $product['product_id'] ?>">
+                          <button type="submit" class="delete">
+                              <i class="fa fa-trash"></i>
+                          </button>
+                        </form>
+                      </div>
+                    </div>
+                    <div class="product-name"><?= htmlspecialchars($product['product_name']) ?></div>
+                    </div>
+                    <button class="comm-btn">
+                        <i class="fas fa-ellipsis-vertical"></i>
+                    </button>
+                    <section>
+                        <h2>Move to</h2>
+                        <div class="subGroupList">
+                        </div>
+                    </section>
+                  </div>
+                <?php endforeach; ?>
+                <div class="card-contain products-navigation-wrapper" id="productsNavigationWrapper">
+                  <div class="products-navigation-card">
+                      <div class="navigation-buttons">
+
+                          <button
+                              type="button"
+                              class="navigation-button"
+                              id="previousProducts"
+                              aria-label="Previous products"
+                          >
+                              <svg viewBox="0 0 24 24" fill="none">
+                                  <path
+                                      d="M19 12H5"
+                                      stroke="currentColor"
+                                      stroke-width="2"
+                                      stroke-linecap="round"
+                                  />
+                                  <path
+                                      d="M11 6L5 12L11 18"
+                                      stroke="currentColor"
+                                      stroke-width="2"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                  />
+                              </svg>
+                          </button>
+
+                          <button
+                              type="button"
+                              class="navigation-button"
+                              id="nextProducts"
+                              aria-label="Next products"
+                          >
+                              <svg viewBox="0 0 24 24" fill="none">
+                                  <path
+                                      d="M5 12H19"
+                                      stroke="currentColor"
+                                      stroke-width="2"
+                                      stroke-linecap="round"
+                                  />
+                                  <path
+                                      d="M13 6L19 12L13 18"
+                                      stroke="currentColor"
+                                      stroke-width="2"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                  />
+                              </svg>
+                          </button>
+
+                      </div>
+
+                      <div class="navigation-page" id="navigationPage">
+                          Page 1 of 1
+                      </div>
+
+                      <div class="navigation-count" id="navigationCount">
+                          0 products
+                      </div>
+                  </div>
+                </div>
+                <?php else: ?>
+                    <p>No products uploaded yet. Click "Add Product" to start selling.</p>
+                <?php endif; ?>
+              </div>
+            </div>
+
+
+          <div id="rstckMain" class="tab-panel">
+            <div class="tab-top sales">
+
+                
+              <p>Restock products</p>
+
+
+              <button onclick="goBackToSellerPage()">
+                <i class="fa-solid fa-circle-arrow-left"></i>&nbsp;<span>Go&nbsp;Back</span>
+              </button>
+
+            </div>
+
+
+            <div class="app"><!-- 
+            <header class="topbar">
+                <div class="brand"><div class="brand-mark">mh</div><div>MAKETHUB<small>Seller dashboard / Inventory</small></div></div>
+                <div class="top-actions"><button class="ghost-btn" id="refreshBtn">↻ Refresh list</button><button class="primary-btn" id="exportBtn">Export list ↓</button></div>
+            </header> -->
+
+            <section class="summary" aria-label="Restock summary">
+                <div class="summary-item urgent">
+                    <div class="summary-icon"><i class="fa-solid fa-exclamation"></i></div>
+                    <div><strong id="outSummary">0</strong>
+                    <span>Out of stock</span></div>
+                </div>
+                <div class="summary-item low">
+                    <div class="summary-icon"><i class="fa-solid fa-arrow-trend-down"></i></div>
+                    <div><strong id="lowSummary">0</strong><span>Running low</span></div>
+                </div>
+                <div class="summary-item demand">
+                    <div class="summary-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
+                    <div><strong id="demandSummary">0</strong>
+                    <span>Demand recommendations</span>
+                    </div>
+                </div>
+            </section>
+
+
+
+            <div class="toolbar">
+                <div class="search-wrap"><span>⌕</span><input id="searchInput" type="search" placeholder="Search product or product group…" aria-label="Search products"></div>
+                <div class="toolbar-right"><label for="pageSize">Quantity display</label><select class="control" id="pageSize"><option value="5">5</option><option value="10">10</option><option value="15" selected>15</option><option value="20">20</option><option value="30">30</option></select></div>
+            </div>
+
+            <div id="categories">
+                <section class="category urgent" id="outSection">
+                <div class="category-head"><div class="category-title"><div class="category-symbol"><i class="fa-solid fa-exclamation"></i></div><div><h2>Out of stock</h2><p>Unavailable products.</p></div></div></div>
+                <div class="product-grid" id="outGrid"></div>
+                <div class="category-foot"><span class="page-note" id="outPageNote"></span><div class="pagination" id="outPagination"></div></div>
+                </section>
+
+                <section class="category low" id="lowSection">
+                <div class="category-head"><div class="category-title"><div class="category-symbol"><i class="fa-solid fa-arrow-trend-down"></i></div><div><h2>Running low</h2><p>Stock is below the preferred level.</p></div></div></div>
+                <div class="product-grid" id="lowGrid"></div>
+                <div class="category-foot"><span class="page-note" id="lowPageNote"></span><div class="pagination" id="lowPagination"></div></div>
+                </section>
+
+                <section class="category demand" id="demandSection">
+                <div class="category-head"><div class="category-title"><div class="category-symbol"><i class="fa-solid fa-arrow-trend-up"></i></div><div><h2>Recommended by demand</h2><p>Restock to meet demand.</p></div></div></div>
+                <div class="product-grid" id="demandGrid"></div>
+                <div class="category-foot"><span class="page-note" id="demandPageNote"></span><div class="pagination" id="demandPagination"></div></div>
+                </section>
+            </div>
+            </div>
+
+            <div class="modal-backdrop" id="restockModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal">
+                <div class="modal-head"><div><h2 id="modalTitle">Restock product</h2><p>Review current stock and enter the new total quantity.</p></div><button class="close-btn" id="closeModal" aria-label="Close dialog">×</button></div>
+                <form id="restockForm">
+                <div class="modal-body">
+                    <div class="modal-product"><img id="modalImage" src="" alt=""><div><strong id="modalProductName"></strong><span id="modalProductGroup"></span></div></div>
+                    <div class="stock-facts"><div class="fact"><span>Current quantity</span><strong id="modalCurrent">0</strong></div><div class="fact"><span>Suggested addition</span><strong id="modalSuggested">—</strong></div></div>
+                    <label class="field-label" for="newQuantity">New total stock quantity</label>
+                    <input class="quantity-input" type="number" id="newQuantity" min="0" step="any" required placeholder="Enter new total quantity">
+                    <p class="help-text">Enter the total quantity you expect to have after restocking, not just the number of units being added.</p>
+                    <div class="modal-actions"><button type="button" class="cancel-btn" id="cancelModal">Cancel</button><button type="submit" class="save-btn">Update stock</button></div>
+                </div>
+                </form>
+            </div>
+            </div>
+            <div class="toast" id="toast" role="status"></div>
+          </div>
           <div id="salesboard" class="tab-panel">
                 
             <!-- =========================================================
@@ -6851,19 +7412,17 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
                                     (int)$product['product_id'];
 
 
-                                $productName =
+                                $salesProductName =
                                     htmlspecialchars(
                                         $product['product_name'] ?? '',
                                         ENT_QUOTES,
                                         'UTF-8'
                                     );
 
-
                                 $price =
                                     (float)$product['selling_price'];
 
-
-                                $stock =
+                                $salesProductStock =
                                     (float)$product['stock_quantity'];
 
 
@@ -6885,7 +7444,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
                                         : 'Images/Makethub Logo.png';
 
 
-                                $customCategoryId =
+                                $salesProductCustomCategoryId =
                                     !empty($product['custom_category_id'])
                                         ? (int)$product['custom_category_id']
                                         : 0;
@@ -6895,7 +7454,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
                                     rtrim(
                                         rtrim(
                                             number_format(
-                                                $stock,
+                                                $salesProductStock,
                                                 2,
                                                 '.',
                                                 ''
@@ -6906,12 +7465,12 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
                                     );
 
 
-                                if ($stock <= 0) {
+                                if ($salesProductStock <= 0) {
 
                                     $stockClass =
                                         'out-stock';
 
-                                } elseif ($stock <= 5) {
+                                } elseif ($salesProductStock <= 5) {
 
                                     $stockClass =
                                         'low-stock';
@@ -6936,12 +7495,12 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
                                 <div
                                     class="cardContainer"
                                     data-product-id="<?= $productId ?>"
-                                    data-product-name="<?= $productName ?>"
+                                    data-product-name="<?= $salesProductName ?>"
                                     data-price="<?= $price ?>"
-                                    data-stock="<?= $stock ?>"
-                                    data-available-stock="<?= $stock ?>"
+                                    data-stock="<?= $salesProductStock ?>"
+                                    data-available-stock="<?= $salesProductStock ?>"
                                     data-unit="<?= $unit ?>"
-                                    data-custom-category-id="<?= $customCategoryId ?>"data-custom-subcategory-id="<?= $product['custom_subcategory_id'] ?>" data-search-name="<?= htmlspecialchars($product['product_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                    data-custom-category-id="<?= $salesProductCustomCategoryId ?>" data-custom-subcategory-id="<?= $product['custom_subcategory_id'] ?>" data-search-name="<?= htmlspecialchars($product['product_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
     data-search-category="<?= htmlspecialchars($product['category'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
     data-search-brand="<?= htmlspecialchars($product['brand'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
     data-search-sku="<?= htmlspecialchars($product['sku'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
@@ -6953,7 +7512,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
 
                                         <img
                                             src="<?= $imagePath ?>"
-                                            alt="<?= $productName ?>"
+                                            alt="<?= $salesProductName ?>"
                                         >
 
 
@@ -6970,7 +7529,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
                                     </span>
 
                                     <p class="product-name">
-                                        <?= $productName ?>
+                                        <?= $salesProductName ?>
                                     </p>
 
                                     <!-- =================================
@@ -7406,466 +7965,6 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
 
 
             </div>
-          </div>
-
-          <div id="products" class="tab-panel">
-            <div class="tab-top">
-              <button id="restockBtn">
-                <span>Restock</span>&nbsp;<i class="fa-solid fa-warehouse"></i>
-              </button>
-                <div class="search-box">
-                    <span class="search-icon">⌕</span>
-
-                    <input
-                        type="search"
-                        class="storeSearchInput"
-                        data-store-search
-                        placeholder="Search products in your store..."
-                        autocomplete="off"
-                    >
-
-                    <div
-                        type="button"
-                        class="search-clear"
-                        data-clear-store-search
-                        aria-label="Clear search"
-                    >✕</div>
-                </div>
-              <button onclick="toggleProductsAdd(true)">
-                <i class="fa fa-plus"></i>&nbsp;<span>Add&nbsp;Product</span>
-              </button>
-
-            </div>
-            
-            <div class="search-box search-box-mobile">
-                <span class="search-icon">⌕</span>
-
-                <input
-                    type="search"
-                    class="storeSearchInput"
-                    data-store-search
-                    placeholder="Search products in your store..."
-                    autocomplete="off"
-                >
-
-                <button
-                    type="button"
-                    class="search-clear"
-                    data-clear-store-search
-                    aria-label="Clear search"
-                >✕</button>
-            </div>
-            
-            <div class="store-page">
-              
-
-              <div class="categorical-navigation"> 
-                <!-- =================================================
-                  COMPANY CATEGORY
-                ================================================== --> 
-                <div
-                    class="category-side company-side"
-                    id="companyCategorySide">
-
-
-                    <button
-                        type="button"
-                        class="category-crumb"
-                        id="companyCategoryButton">
-
-                        <span id="companyCategoryText">
-                          HOME ITEMS
-                        </span>
-                        <span class="category-arrow"></span>
-                    </button>
-
-
-                    <!-- COMPANY POPUP -->
-
-                    <div class="category-popup company-popup">
-
-                        <div class="popup-title">
-                          General Categories
-                        </div>
-                        <?php
-
-                        /*
-                        * Your company categories can remain
-                        * whatever your existing system uses.
-                        */
-
-                        $companyCategories = [
-                            'HOME ITEMS',
-                            'FASHION',
-                            'FOOD',
-                            'STATIONERY',
-                            'ELECTRONICS',
-                            'BEAUTY'
-                        ];
-
-                        foreach ($companyCategories as $index => $company):
-
-                        ?>
-
-                            <button
-                                type="button"
-                                class="category-option <?= $index === 0 ? 'active' : '' ?>"
-                                data-company="<?= htmlspecialchars($company) ?>">
-
-                                <?= htmlspecialchars($company) ?>
-
-                            </button>
-
-                        <?php endforeach; ?>
-                    </div>
-
-                </div>
-
-
-                <!-- CHEVRON -->
-
-                <div class="category-separator"></div>
-
-
-                <!-- =================================================
-                      SELLER CUSTOM CATEGORY
-                ================================================== -->
-
-                <div
-                    class="category-side seller-side"
-                    id="sellerCategorySide">
-
-                    <button
-                        type="button"
-                        class="category-crumb"
-                        id="sellerCategoryButton">
-
-                        <span id="sellerCategoryText">
-                            All
-                        </span>
-
-                        <span class="category-arrow"></span>
-
-                    </button>
-
-
-                    <!-- SELLER POPUP -->
-
-                    <div class="category-popup seller-popup">
-                      <div class="popup-title">
-                          Custom Categories
-                      </div>
-                      <div id="sellerCategoryOptions"></div>
-                    </div>
-
-                </div>
-
-              </div>
-
-
-
-              <!-- =====================================================
-                  MINI NAVIGATION
-              ====================================================== -->
-
-              <div class="mini-navigation-wrapper">
-
-                <div class="mini-navigation-scroll">
-
-                    <nav
-                      class="mini-navigation"
-                      id="miniNavigation">
-
-                      <button type="button" class="mini-nav-item active" data-category-id="all">
-
-                        All
-
-                      </button>
-
-                      <button class="subgrou-add-btn">
-                        <i class="fa fa-plus"></i>Add sub group
-                      </button>
-                      
-                      <!-- SLIDING INDICATOR -->
-                      <span
-                          class="mini-nav-indicator"
-                          id="miniNavIndicator">
-                      </span>
-                    </nav>
-                </div>
-              </div>
-              <!-- =====================================================
-                  PRODUCTS HEADER
-              ====================================================== -->
-              <div class="products-header">
-
-                <h2
-                    class="products-title"
-                    id="productsTitle">
-
-                    All Products
-
-                </h2>
-
-                <span
-                    class="products-count"
-                    id="productsCount">
-
-                    0 products
-
-                </span>
-
-              </div>
-            </div>
-
-            <!-- PRODUCTS GRID -->
-            <div class="products-grid" id="productsGrid">
-              <?php if (!empty($products)): ?>
-                <?php foreach ($products as $product): ?>
-                    .
-                
-                  <div class="subMvFlder">
-                    <div class="card-contain"
-                        data-product-id="<?= (int) $product['product_id'] ?>"
-                        data-company-category="<?= htmlspecialchars($product['category'], ENT_QUOTES, 'UTF-8') ?>"
-                        data-custom-category-id="<?= (int)($product['custom_category_id'] ?? 0) ?>"
-                        data-custom-subcategory-id="<?= (int)($product['custom_subcategory_id'] ?? 0) ?>">
-                    
-                    <div class="card">
-                      <img src="<?= htmlspecialchars($product['image_path']) ?>" loading="lazy" decoding="async" alt="<?= htmlspecialchars($product['product_name']) ?>">
-                      <div class="card-body">
-                        <div class="price buying">KES <?= number_format($product['buying_price'], 2) ?></div>
-                        <div class="price">KES <?= number_format($product['selling_price'], 2) ?></div>
-                        <div class="perDiv">
-                            <?php if (strcasecmp(trim($product['unit']), 'Each') === 0): ?>
-                                Each
-                            <?php else: ?>
-                                Per <?= htmlspecialchars($product['unit']) ?>
-                            <?php endif; ?>
-                        </div>
-                        <div class="stock <?= ((float)$product['stock_quantity'] > 5) ? 'in-stock' : (((float)$product['stock_quantity'] > 0) ? 'low-stock' : 'out-stock') ?>">
-                            <?php
-                            $stockP = (float)$product['stock_quantity'];
-
-                            if ($stockP >= 100) {
-
-                                echo '<strong>99+</strong>';
-
-                            } elseif ($stockP <= 0) {
-
-                                echo '<strong>0</strong>';
-
-                            } else {
-
-                                // Get the whole-number part
-                                $whole = (int)$stockP;
-
-                                // Get the decimal part without rounding the stock itself
-                                $decimal = $stockP - $whole;
-
-                                // Convert decimal to quarter
-                                if ($decimal >= 0.875) {
-                                    $whole++;
-                                    $fractionText = '';
-
-                                } elseif ($decimal >= 0.625) {
-                                    $fractionText = '¾';
-
-                                } elseif ($decimal >= 0.375) {
-                                    $fractionText = '½';
-
-                                } elseif ($decimal >= 0.125) {
-                                    $fractionText = '¼';
-
-                                } else {
-                                    $fractionText = '';
-                                }
-
-                                if ($whole === 0) {
-                                    $displayStock = $fractionText ?: '0';
-                                } else {
-                                    $displayStock = $whole . $fractionText;
-                                }
-
-                                echo '<strong>' . htmlspecialchars($displayStock) . '</strong>';
-                            }
-                            ?>
-                        </div>
-                      </div>
-                      <div class="card-actions">
-                        <a href="/sellerPage?edit_product_id=<?= $product['product_id'] ?>" class="edit">
-                          <i class="fa fa-pen"></i>
-                        </a>
-                        <form method="POST" onsubmit="return confirm('Are you sure you want to delete this product?')">
-                          <input type="hidden" name="delete_product_id" value="<?= $product['product_id'] ?>">
-                          <button type="submit" class="delete">
-                              <i class="fa fa-trash"></i>
-                          </button>
-                        </form>
-                      </div>
-                    </div>
-                    <div class="product-name"><?= htmlspecialchars($product['product_name']) ?></div>
-                    </div>
-                    <button class="comm-btn">
-                        <i class="fas fa-ellipsis-vertical"></i>
-                    </button>
-                    <section>
-                        <h2>Move to</h2>
-                        <div class="subGroupList">
-                        </div>
-                    </section>
-                  </div>
-                <?php endforeach; ?>
-                <div class="card-contain products-navigation-wrapper" id="productsNavigationWrapper">
-                  <div class="products-navigation-card">
-                      <div class="navigation-buttons">
-
-                          <button
-                              type="button"
-                              class="navigation-button"
-                              id="previousProducts"
-                              aria-label="Previous products"
-                          >
-                              <svg viewBox="0 0 24 24" fill="none">
-                                  <path
-                                      d="M19 12H5"
-                                      stroke="currentColor"
-                                      stroke-width="2"
-                                      stroke-linecap="round"
-                                  />
-                                  <path
-                                      d="M11 6L5 12L11 18"
-                                      stroke="currentColor"
-                                      stroke-width="2"
-                                      stroke-linecap="round"
-                                      stroke-linejoin="round"
-                                  />
-                              </svg>
-                          </button>
-
-                          <button
-                              type="button"
-                              class="navigation-button"
-                              id="nextProducts"
-                              aria-label="Next products"
-                          >
-                              <svg viewBox="0 0 24 24" fill="none">
-                                  <path
-                                      d="M5 12H19"
-                                      stroke="currentColor"
-                                      stroke-width="2"
-                                      stroke-linecap="round"
-                                  />
-                                  <path
-                                      d="M13 6L19 12L13 18"
-                                      stroke="currentColor"
-                                      stroke-width="2"
-                                      stroke-linecap="round"
-                                      stroke-linejoin="round"
-                                  />
-                              </svg>
-                          </button>
-
-                      </div>
-
-                      <div class="navigation-page" id="navigationPage">
-                          Page 1 of 1
-                      </div>
-
-                      <div class="navigation-count" id="navigationCount">
-                          0 products
-                      </div>
-                  </div>
-                </div>
-                <?php else: ?>
-                    <p>No products uploaded yet. Click "Add Product" to start selling.</p>
-                <?php endif; ?>
-              </div>
-            </div>
-
-
-          <div id="rstckMain" class="tab-panel">
-            <div class="tab-top sales">
-
-                
-              <p>Restock products</p>
-
-
-              <button onclick="goBackToSellerPage()">
-                <i class="fa-solid fa-circle-arrow-left"></i>&nbsp;<span>Go&nbsp;Back</span>
-              </button>
-
-            </div>
-
-
-            <div class="app"><!-- 
-            <header class="topbar">
-                <div class="brand"><div class="brand-mark">mh</div><div>MAKETHUB<small>Seller dashboard / Inventory</small></div></div>
-                <div class="top-actions"><button class="ghost-btn" id="refreshBtn">↻ Refresh list</button><button class="primary-btn" id="exportBtn">Export list ↓</button></div>
-            </header> -->
-
-            <section class="summary" aria-label="Restock summary">
-                <div class="summary-item urgent">
-                    <div class="summary-icon"><i class="fa-solid fa-exclamation"></i></div>
-                    <div><strong id="outSummary">0</strong>
-                    <span>Out of stock</span></div>
-                </div>
-                <div class="summary-item low">
-                    <div class="summary-icon"><i class="fa-solid fa-arrow-trend-down"></i></div>
-                    <div><strong id="lowSummary">0</strong><span>Running low</span></div>
-                </div>
-                <div class="summary-item demand">
-                    <div class="summary-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-                    <div><strong id="demandSummary">0</strong>
-                    <span>Demand recommendations</span>
-                    </div>
-                </div>
-            </section>
-
-
-
-            <div class="toolbar">
-                <div class="search-wrap"><span>⌕</span><input id="searchInput" type="search" placeholder="Search product or product group…" aria-label="Search products"></div>
-                <div class="toolbar-right"><label for="pageSize">Quantity display</label><select class="control" id="pageSize"><option value="5">5</option><option value="10">10</option><option value="15" selected>15</option><option value="20">20</option><option value="30">30</option></select></div>
-            </div>
-
-            <main id="categories">
-                <section class="category urgent" id="outSection">
-                <div class="category-head"><div class="category-title"><div class="category-symbol"><i class="fa-solid fa-exclamation"></i></div><div><h2>Out of stock</h2><p>Unavailable products.</p></div></div></div>
-                <div class="product-grid" id="outGrid"></div>
-                <div class="category-foot"><span class="page-note" id="outPageNote"></span><div class="pagination" id="outPagination"></div></div>
-                </section>
-
-                <section class="category low" id="lowSection">
-                <div class="category-head"><div class="category-title"><div class="category-symbol"><i class="fa-solid fa-arrow-trend-down"></i></div><div><h2>Running low</h2><p>Stock is below the preferred level.</p></div></div></div>
-                <div class="product-grid" id="lowGrid"></div>
-                <div class="category-foot"><span class="page-note" id="lowPageNote"></span><div class="pagination" id="lowPagination"></div></div>
-                </section>
-
-                <section class="category demand" id="demandSection">
-                <div class="category-head"><div class="category-title"><div class="category-symbol"><i class="fa-solid fa-arrow-trend-up"></i></div><div><h2>Recommended by demand</h2><p>Restock to meet demand.</p></div></div></div>
-                <div class="product-grid" id="demandGrid"></div>
-                <div class="category-foot"><span class="page-note" id="demandPageNote"></span><div class="pagination" id="demandPagination"></div></div>
-                </section>
-            </main>
-            </div>
-
-            <div class="modal-backdrop" id="restockModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-            <div class="modal">
-                <div class="modal-head"><div><h2 id="modalTitle">Restock product</h2><p>Review current stock and enter the new total quantity.</p></div><button class="close-btn" id="closeModal" aria-label="Close dialog">×</button></div>
-                <form id="restockForm">
-                <div class="modal-body">
-                    <div class="modal-product"><img id="modalImage" src="" alt=""><div><strong id="modalProductName"></strong><span id="modalProductGroup"></span></div></div>
-                    <div class="stock-facts"><div class="fact"><span>Current quantity</span><strong id="modalCurrent">0</strong></div><div class="fact"><span>Suggested addition</span><strong id="modalSuggested">—</strong></div></div>
-                    <label class="field-label" for="newQuantity">New total stock quantity</label>
-                    <input class="quantity-input" type="number" id="newQuantity" min="0" step="any" required placeholder="Enter new total quantity">
-                    <p class="help-text">Enter the total quantity you expect to have after restocking, not just the number of units being added.</p>
-                    <div class="modal-actions"><button type="button" class="cancel-btn" id="cancelModal">Cancel</button><button type="submit" class="save-btn">Update stock</button></div>
-                </div>
-                </form>
-            </div>
-            </div>
-            <div class="toast" id="toast" role="status"></div>
           </div>
 
 <script>
@@ -9879,7 +9978,7 @@ renderLedger();
             <form method="POST" enctype="multipart/form-data">
 
                 <?php if ($editMode): ?>
-                    <input type="hidden" name="edit_product_id" value="<?= $editProductId ?>">
+                    <input type="hidden" name="edit_product_id" value="<?= $editProductId ?>">   
                     <div class="card-topbar">
                         <div class="visibility-control">
                             <div class="visibility-copy">
@@ -10363,13 +10462,9 @@ renderLedger();
 
                                     <!-- CHOOSE FROM DEVICE -->
 
-                                    <label
-                                        for="galleryPhoto"
-                                        class="photo-button"
-                                    >
+                                    <label for="representationPhoto" class="photo-button">
                                         📁 Choose from device
                                     </label>
-
                                     <div class="or-divider">or</div>
 
                                     <!-- TAKE PHOTO -->
@@ -10395,7 +10490,7 @@ renderLedger();
 
                                 <input
                                     type="file"
-                                    id="galleryPhoto"
+                                    id="representationPhoto"
                                     name="photo"
                                     accept="image/jpeg,image/png,image/webp"
                                     hidden
@@ -10443,7 +10538,12 @@ renderLedger();
                                 </label>
                                 <div class="rep-panel hidden" id="colorPanel">
                                 <div class="color-picker-wrapper">
-                                    <input type="color" id="colorPicker" value="#3D6CE0">
+                                <input
+                                    type="color"
+                                    id="colorPicker"
+                                    name="product_color"
+                                    value="#3D6CE0"
+                                >
                                     <span class="color-value" id="colorValue">#3D6CE0</span>
                                 </div>
                                 <div style="font-size:0.75rem; color:#5d728b; margin-top:0.4rem;">Pick the dominant color.</div>
@@ -10458,6 +10558,12 @@ renderLedger();
                                 </label>
                                 <div class="rep-panel hidden" id="shapePanel">
                                 <div class="shape-selector" id="shapeSelector">
+                                    <input
+                                        type="hidden"
+                                        name="product_shape"
+                                        id="productShape"
+                                        value=""
+                                    >
                                     <div type="button" class="shape-btn active" data-shape="circle" aria-label="circle">●</div>
                                     <div type="button" class="shape-btn" data-shape="square" aria-label="square">■</div>
                                     <div type="button" class="shape-btn" data-shape="triangle" aria-label="triangle">▲</div>
@@ -14773,8 +14879,15 @@ document.addEventListener("DOMContentLoaded", function () {
        ELEMENTS
     ===================================================== */
 
+    const productGrid =
+        document.getElementById("productsGrid");/* 
+
     const storePage =
-        document.querySelector(".store-page");
+        productGrid
+            ? productGrid.closest(".store-page")
+            : null; */
+    const storePage =
+        document.getElementById("myStorePage");
 
     const companySide =
         document.getElementById("companyCategorySide");
@@ -14808,9 +14921,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const productsCount =
         document.getElementById("productsCount");
-
-    const productGrid =
-        document.querySelector(".products-grid");
 
     const previousProducts =
         document.getElementById("previousProducts");

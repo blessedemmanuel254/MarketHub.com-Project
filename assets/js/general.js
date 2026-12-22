@@ -6066,12 +6066,12 @@ if (originalPrice && originalPriceMessage) {
     }
 
     const colorInput = createHiddenInput(
-        'representation_color',
+        'product_color',
         'representationColorValue'
     );
 
     const shapeInput = createHiddenInput(
-        'representation_shape',
+        'product_shape',
         'representationShapeValue'
     );
 
@@ -6079,14 +6079,14 @@ if (originalPrice && originalPriceMessage) {
     // 3. DEFAULT REPRESENTATION VALUES
     // =====================================================
 
-    let selectedShape = 'circle';
+    let selectedShape = '';
     let previewObjectURL = null;
 
     colorInput.value = colorPicker
         ? colorPicker.value.toUpperCase()
         : '#3D6CE0';
 
-    shapeInput.value = selectedShape;
+    shapeInput.value = '';
 
     // =====================================================
     // 4. REPRESENTATION SWITCHING
@@ -6217,7 +6217,22 @@ if (originalPrice && originalPriceMessage) {
             const file = this.files[0];
 
             if (file) {
+
                 showImagePreview(file);
+
+                // Automatically select IMAGE representation
+                const imageRadio = form.querySelector(
+                    'input[name="representation"][value="image"]'
+                );
+
+                if (imageRadio) {
+
+                    imageRadio.checked = true;
+
+                    updateRepresentation('image');
+
+                }
+
             }
 
         });
@@ -6302,7 +6317,26 @@ if (originalPrice && originalPriceMessage) {
         });
 
     });
+    // =====================================================
+    // SHAPE SELECTION
+    // =====================================================
+    const productShapeInput = document.getElementById('productShape');
 
+    shapeButtons.forEach(button => {
+
+        button.addEventListener('click', function () {
+
+            shapeButtons.forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            this.classList.add('active');
+
+            productShapeInput.value = this.dataset.shape;
+
+        });
+
+    });
     // =====================================================
     // 9. NOTIFICATION HELPER
     // =====================================================
