@@ -2524,21 +2524,27 @@ if (isset($_GET['edit_product_id'])) {
 
   $editProductId = intval($_GET['edit_product_id']);
 
-  $stmt = $conn->prepare("
-    SELECT
-        product_name,
-        category,
-        custom_category_id,
-        sale_type,
-        unit,
-        buying_price,
-        selling_price,
-        stock_quantity,
-        image_path
-    FROM productservicesrentals
-    WHERE product_id = ? AND user_id = ?
-    LIMIT 1
-  ");
+    $stmt = $conn->prepare("
+        SELECT
+            product_name,
+            description,
+            category,
+            custom_category_id,
+            sale_type,
+            unit,
+            buying_price,
+            selling_price,
+            original_price,
+            stock_quantity,
+            image_path,
+            representation,
+            product_color,
+            product_shape,
+            is_public
+        FROM productservicesrentals
+        WHERE product_id = ? AND user_id = ?
+        LIMIT 1
+    ");
 
   $stmt->bind_param("ii", $editProductId, $user_id);
   $stmt->execute();
@@ -2548,17 +2554,27 @@ if (isset($_GET['edit_product_id'])) {
 
       $product = $result->fetch_assoc();
 
-      $productName       = $product['product_name'];
-      $category          = $product['category'];
-      $customCategoryId  = $product['custom_category_id'];
-      $saleType          = $product['sale_type'];
-      $unit             = $product['unit'];
-      $buyingPrice            = $product['buying_price'];
-      $sellingPrice            = $product['selling_price'];
-      $stock            = $product['stock_quantity'];
-      $currentImagePath = $product['image_path'];
+        $productName       = $product['product_name'];
+        $description       = $product['description'] ?? '';
+        $category          = $product['category'];
+        $customCategoryId  = $product['custom_category_id'];
+        $saleType          = $product['sale_type'];
+        $unit              = $product['unit'];
 
-      $editMode = true;
+        $buyingPrice       = $product['buying_price'];
+        $sellingPrice      = $product['selling_price'];
+        $originalPrice     = $product['original_price'];
+
+        $stock             = $product['stock_quantity'];
+        $currentImagePath  = $product['image_path'];
+
+        $representation    = $product['representation'];
+        $productColor      = $product['product_color'];
+        $productShape      = $product['product_shape'];
+
+        $isPublic          = (int) $product['is_public'];
+
+        $editMode = true;
   }
 
   $stmt->close();
@@ -2754,7 +2770,7 @@ if ($width < 400 || $height < 400) {
 
 /* ---------- LOAD + CORRECT IMAGE ORIENTATION ---------- */
 
-if (empty($error) && $representation === 'image') {
+if ($newImageUploaded && empty($error)) {
 
   switch ($mime) {
 
@@ -3281,6 +3297,60 @@ if (empty($error)) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_product_id'])) {
 
 $editProductId = intval($_POST['edit_product_id']);
+/* =========================================
+   PRODUCT VISIBILITY
+========================================= */
+
+$isPublic = (
+    isset($_POST['is_public']) &&
+    $_POST['is_public'] === '1'
+) ? 1 : 0;
+
+/* =========================================
+   FETCH EXISTING PRODUCT VALUES
+   Used to preserve hidden fields
+========================================= */
+
+$stmt = $conn->prepare("
+    SELECT
+        buying_price,
+        description,
+        original_price,
+        representation,
+        product_color,
+        product_shape
+    FROM productservicesrentals
+    WHERE product_id = ?
+      AND user_id = ?
+    LIMIT 1
+");
+
+$stmt->bind_param("ii", $editProductId, $user_id);
+$stmt->execute();
+
+$existingProduct = $stmt->get_result()->fetch_assoc();
+
+$stmt->close();
+
+if (!$existingProduct) {
+
+    $error = "Product not found or you are not authorised to edit it.";
+
+} else {
+
+    // Preserve existing values when their fields are hidden
+    $existingBuyingPrice = (float) $existingProduct['buying_price'];
+
+    $existingDescription = $existingProduct['description'] ?? '';
+
+    $existingOriginalPrice = $existingProduct['original_price'];
+
+    $existingRepresentation = $existingProduct['representation'] ?? 'image';
+
+    $existingProductColor = $existingProduct['product_color'];
+
+    $existingProductShape = $existingProduct['product_shape'];
+}
 
 $productName = smartTitleCase($_POST['name'] ?? '');
 $category    = trim($_POST['category'] ?? '');
@@ -3290,31 +3360,138 @@ $unit      = $_POST['unit'] ?? 'Each';
 $buyingPrice  = isset($_POST['bPrice']) ? (float)$_POST['bPrice'] : 0;
 $sellingPrice = isset($_POST['sPrice']) ? (float)$_POST['sPrice'] : 0;
 $stock = (float) ($_POST['stock'] ?? 0);
+/* =========================================
+   PRODUCT DESCRIPTION
+========================================= */
 
+$description = $isPublic
+    ? trim($_POST['description'] ?? '')
+    : ($existingDescription ?? '');
+$originalPrice = $isPublic
+    ? (
+        isset($_POST['oPrice']) && $_POST['oPrice'] !== ''
+            ? (float) $_POST['oPrice']
+            : null
+    )
+    : $existingOriginalPrice;
 // Whole-number stock for products sold as individual pieces
 if ($unit === 'Each') {
     $stock = (int) $stock;
 }
 
+/* =========================================
+   PRODUCT REPRESENTATION
+========================================= */
+
+$representation = $isPublic
+    ? $existingRepresentation
+    : ($_POST['representation'] ?? 'image');
+
+$productColor = $isPublic
+    ? $existingProductColor
+    : null;
+
+$productShape = $isPublic
+    ? $existingProductShape
+    : null;
+
+$allowedRepresentations = ['image', 'color', 'shape'];
+
+if (!in_array($representation, $allowedRepresentations, true)) {
+
+    $error = "Invalid product representation selected.";
+
+} elseif ($representation === 'color') {
+
+    $submittedColor = $_POST['product_color'] ?? '';
+
+    if (!preg_match('/^#[0-9A-Fa-f]{6}$/', $submittedColor)) {
+
+        $error = "Please select a valid product color.";
+
+    } else {
+
+        $productColor = strtoupper($submittedColor);
+
+    }
+
+} elseif ($representation === 'shape') {
+
+    $submittedShape = $_POST['product_shape'] ?? '';
+
+    $allowedShapes = [
+        'circle',
+        'square',
+        'triangle',
+        'diamond',
+        'star'
+    ];
+
+    if (!in_array($submittedShape, $allowedShapes, true)) {
+
+        $error = "Please select a valid product shape.";
+
+    } else {
+
+        $productShape = $submittedShape;
+
+    }
+
+}
+
 /* ---------- BASIC VALIDATION ---------- */
 
-if ($productName === '') {
-$error="Product name required!";
-}
-elseif ($category === '') {
-$error="Select category!";
-}
-elseif ($buyingPrice>$sellingPrice) {
-$error="Buying price must be less than selling price!";
-}
-elseif ($buyingPrice<=0) {
-$error="Buying price must be greater than zero!";
-}
-elseif ($sellingPrice<=0) {
-$error="Selling price must be greater than zero!";
-}
-elseif ($stock<0) {
-$error="Stock cannot be negative!";
+if (empty($error)) {
+
+    if ($productName === '') {
+
+        $error = "Product name required!";
+
+    } elseif ($category === '') {
+
+        $error = "Select category!";
+
+    } elseif ($sellingPrice <= 0) {
+
+        $error = "Selling price must be greater than zero!";
+
+    } elseif ($stock < 0) {
+
+        $error = "Stock cannot be negative!";
+
+    } elseif (!$isPublic && $buyingPrice <= 0) {
+
+        $error = "Buying price must be greater than zero!";
+
+    } elseif (!$isPublic && $buyingPrice > $sellingPrice) {
+
+        $error = "Buying price must be less than selling price!";
+
+    } elseif (
+        $isPublic &&
+        mb_strlen($description, 'UTF-8') < 50
+    ) {
+
+        $error = "Product description must contain at least 50 characters.";
+
+    } elseif (
+        $isPublic &&
+        $originalPrice !== null &&
+        $originalPrice <= 0
+    ) {
+
+        $error = "Original price must be greater than zero.";
+
+    } elseif (
+        $isPublic &&
+        $originalPrice !== null &&
+        $originalPrice <= $sellingPrice
+    ) {
+
+        $error = "Original price must be greater than the selling price.";
+
+    }
+
 }
 
 /* ---------- CHECK DUPLICATE PRODUCT NAME ---------- */
@@ -3386,7 +3563,11 @@ $imgPhash=$currentPhash;
 
 /* ---------- IF USER UPLOADS NEW IMAGE ---------- */
 $newImageUploaded = false;
-if (isset($_FILES['photo']) && $_FILES['photo']['error']==0){
+if (
+    !$isPublic &&
+    isset($_FILES['photo']) &&
+    $_FILES['photo']['error'] === UPLOAD_ERR_OK
+) {
 $newImageUploaded = true;
 
 $fileTmp  = $_FILES['photo']['tmp_name'];
@@ -3606,30 +3787,45 @@ $stmt->close();
 
 /* ---------- VISUAL DUPLICATE CHECK ---------- */
 
-if(empty($error) && $newImageUploaded && isset($imgPhash)){
+if (
+    empty($error) &&
+    $newImageUploaded &&
+    !empty($imgPhash)
+) {
 
-$stmt=$conn->prepare("
-SELECT image_phash
-FROM productservicesrentals
-WHERE user_id=? AND product_id<>?
-");
-$stmt->bind_param("ii",$user_id,$editProductId);
-$stmt->execute();
-$result=$stmt->get_result();
+    $stmt = $conn->prepare("
+        SELECT image_phash
+        FROM productservicesrentals
+        WHERE user_id = ?
+          AND product_id <> ?
+          AND image_phash IS NOT NULL
+          AND image_phash <> ''
+    ");
 
-while($r=$result->fetch_assoc()){
+    $stmt->bind_param("ii", $user_id, $editProductId);
+    $stmt->execute();
 
-$distance=levenshtein($imgPhash,$r['image_phash']);
+    $result = $stmt->get_result();
 
-if($distance<=5){
-$error="A visually similar image already exists.";
-break;
-}
+    while ($r = $result->fetch_assoc()) {
 
-}
+        // Skip empty or NULL hashes
+        if (empty($r['image_phash'])) {
+            continue;
+        }
 
-$stmt->close();
+        $distance = levenshtein(
+            (string) $imgPhash,
+            (string) $r['image_phash']
+        );
 
+        if ($distance <= 5) {
+            $error = "A visually similar image already exists.";
+            break;
+        }
+    }
+
+    $stmt->close();
 }
 
 
@@ -3854,12 +4050,17 @@ if (
 
 /* ---------- UPDATE PRODUCT ---------- */
 
+/* =========================================
+   UPDATE PRODUCT
+========================================= */
+
 if (empty($error)) {
 
     $stmt = $conn->prepare("
         UPDATE productservicesrentals
         SET
             product_name = ?,
+            description = ?,
             category = ?,
             custom_category_id = ?,
             custom_subcategory_id = ?,
@@ -3868,31 +4069,54 @@ if (empty($error)) {
             buying_price = ?,
             selling_price = ?,
             stock_quantity = ?,
+            original_price = ?,
             image_path = ?,
             image_hash = ?,
-            image_phash = ?
+            image_phash = ?,
+            representation = ?,
+            product_color = ?,
+            product_shape = ?,
+            is_public = ?
+
         WHERE product_id = ?
-        AND user_id = ?
+          AND user_id = ?
     ");
+
     $stmt->bind_param(
-        "ssiissdddsssii",
+        "sssiissddddssssssiii",
+
         $productName,
+        $description,
         $category,
+
         $customCategoryId,
         $customSubcategoryId,
+
         $saleType,
         $unit,
+
         $buyingPrice,
         $sellingPrice,
         $stock,
+        $originalPrice,
+
         $imageToSave,
         $imgHash,
         $imgPhash,
+
+        $representation,
+        $productColor,
+        $productShape,
+
+        $isPublic,
+
         $editProductId,
         $user_id
     );
 
     if ($stmt->execute()) {
+
+
 
       $success = "Product updated successfully! <span class='redirect-msg'></span>";
 
@@ -3905,17 +4129,18 @@ if (empty($error)) {
       $buyingPrice = '';
       $sellingPrice = '';
       $stock = '';
+      $originalPrice = '';
 
     } else {
 
-      $error = "Update failed: " . $stmt->error;
+        $error = "Update failed: " . $stmt->error;
 
     }
 
-  $stmt->close();
-}
-}
+    $stmt->close();
 
+}
+}
 /*
 |--------------------------------------------------------------------------
 | MAKETHUB SELLER SALES ANALYTICS HANDLER
@@ -10071,14 +10296,29 @@ renderLedger();
                                 <span class="visibility-label">Set to Public</span>
                             </div>
 
-                            <button type="button" class="visibility-switch" id="publicToggle"
-                                    role="switch" aria-checked="false"
-                                    aria-label="Set product visibility to public">
+                            <button
+                                type="button"
+                                class="visibility-switch"
+                                id="publicToggle"
+                                role="switch"
+                                aria-checked="<?= !empty($isPublic) ? 'true' : 'false' ?>"
+                                aria-label="Set product visibility to public"
+                            >
                                 <span class="switch-track">
                                     <span class="switch-thumb"></span>
                                 </span>
-                                <span class="switch-state" id="switchState">OFF</span>
+
+                                <span class="switch-state" id="switchState">
+                                    <?= !empty($isPublic) ? 'ON' : 'OFF' ?>
+                                </span>
                             </button>
+
+                            <input
+                                type="hidden"
+                                name="is_public"
+                                id="isPublicInput"
+                                value="<?= !empty($isPublic) ? '1' : '0' ?>"
+                            >
                         </div>
                     </div>
                 <?php endif; ?>
@@ -10114,24 +10354,6 @@ renderLedger();
                     required
                     >
                   </div>
-                <?php if ($editMode): ?>
-                    <div class="inp-box">
-                        <label class="discr">
-                            Description <span class="hint">short summary</span>
-                        </label>
-
-                        <textarea
-                            id="description"
-                            name="description"
-                            maxlength="150"
-                            placeholder="Describe the product, materials, and key features..."
-                        ><?= htmlspecialchars($description ?? '', ENT_QUOTES) ?></textarea>
-
-                        <div class="character-counter" id="descriptionCounter" aria-live="polite">
-                            0/150 Characters
-                        </div>
-                    </div>
-                <?php endif; ?>
                   
                   <div class="inp-box">
 
@@ -10293,27 +10515,31 @@ renderLedger();
                   </div>
 
                     <div class="inp-box">
+
                         <label id="priceLabel">Price (KES)</label>
 
-                        <!-- BUYING PRICE -->
-                        <input
-                            type="number"
-                            name="bPrice"
-                            id="buyingPrice"
-                            step="1"
-                            placeholder="Buying price"
-                            value="<?= htmlspecialchars($buyingPrice, ENT_QUOTES) ?>"
-                            oninput="this.value = this.value.replace(/[^0-9.]/g, '')"
-                            min="0"
-                            required
-                        >
+                        <!-- BUYING PRICE: PRIVATE MODE ONLY -->
+                        <div id="buyingPriceGroup">
 
-                        <small id="buyingPriceMessage" style="display:none;">
-                            <i class="fa-solid fa-circle-exclamation"></i>
-                            Buying price!
-                        </small>
+                            <input
+                                type="number"
+                                name="bPrice"
+                                id="buyingPrice"
+                                step="1"
+                                placeholder="Buying price"
+                                value="<?= htmlspecialchars($buyingPrice, ENT_QUOTES) ?>"
+                                min="0"
+                                required
+                            >
 
-                        <!-- SELLING PRICE -->
+                            <small id="buyingPriceMessage" style="display:none;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                Buying price!
+                            </small>
+
+                        </div>
+
+                        <!-- SELLING PRICE: ALWAYS VISIBLE -->
                         <input
                             type="number"
                             name="sPrice"
@@ -10321,7 +10547,6 @@ renderLedger();
                             step="1"
                             placeholder="Selling price"
                             value="<?= htmlspecialchars($sellingPrice, ENT_QUOTES) ?>"
-                            oninput="this.value = this.value.replace(/[^0-9.]/g, '')"
                             min="0"
                             required
                         >
@@ -10333,30 +10558,95 @@ renderLedger();
 
                         <?php if ($editMode): ?>
 
-                            <!-- ORIGINAL PRICE -->
-                            <input
-                                type="number"
-                                name="oPrice"
-                                id="originalPrice"
-                                step="1"
-                                placeholder="Original price (If discounted)"
-                                value="<?= htmlspecialchars($originalPrice, ENT_QUOTES) ?>"
-                                oninput="this.value = this.value.replace(/[^0-9.]/g, '')"
-                                min="0"
-                            >
+                            <!-- ORIGINAL PRICE: PUBLIC MODE ONLY -->
+                            <div id="publicOriginalPriceField">
 
-                            <small id="originalPriceMessage" style="display:none;">
-                                <i class="fa-solid fa-circle-exclamation"></i>
-                                Original price!
-                            </small>
+                                <input
+                                    type="number"
+                                    name="oPrice"
+                                    id="originalPrice"
+                                    step="1"
+                                    placeholder="Original price (If discounted)"
+                                    value="<?= htmlspecialchars($originalPrice, ENT_QUOTES) ?>"
+                                    min="0"
+                                >
+
+                                <small id="originalPriceMessage" style="display:none;">
+                                    <i class="fa-solid fa-circle-exclamation"></i>
+                                    Original price!
+                                </small>
+
+                            </div>
 
                         <?php endif; ?>
+
                     </div>
 
+                <?php if ($editMode): ?>
+                    <div class="inp-box" id="publicDescriptionField">
+                        <label class="discr">
+                            Description <span class="hint">short summary</span>
+                        </label>
+
+                        <textarea
+                            id="description"
+                            name="description"
+                            minlength="50"
+                            maxlength="150"
+                            placeholder="Describe the product, materials, and key features..."
+                        ><?= htmlspecialchars($description ?? '', ENT_QUOTES) ?></textarea>
+
+                        <div class="character-counter" id="descriptionCounter" aria-live="polite">
+                            0/150 Characters
+                        </div>
+                    </div>
+                <?php endif; ?>
                   <?php if ($editMode): ?>
+                        <div class="inp-box" id="publicGalleryField">
+
+                            <label>Product Gallery</label>
+
+                            <div class="photo-buttons">
+
+                                <!-- CHOOSE MULTIPLE PHOTOS -->
+                                <label for="galleryPhoto" class="photo-button">
+                                    📁 Choose Multiple Photos
+                                </label>
+
+                                <div class="or-divider">or</div>
+
+                                <!-- TAKE PHOTOS USING CAMERA -->
+                                <label
+                                    id="galleryCameraButton"
+                                    class="photo-button"
+                                >
+                                    📷 Take Photos
+                                </labe>
+
+                            </div>
+
+                            <input
+                                type="file"
+                                id="galleryPhoto"
+                                name="photos[]"
+                                accept="image/jpeg,image/png,image/webp"
+                                multiple
+                                hidden
+                            >
+
+                            <p class="note">
+                                Select between 2 and 15 photos. JPG, PNG or WEBP.
+                                Maximum 10MB per photo.
+                            </p>
+
+                            <p id="photoCount">0/15 photos selected</p>
+
+                            <div id="multiPhotoPreview" class="multi-photo-preview"></div>
+
+                        </div>
                       <!-- IMAGE PREVIEW ONLY IN EDIT MODE -->
                         <div class="inp-box">
-                            <label>Product Images</label>
+                            <label>Product Image</label>
 
                             <?php if (!empty($currentImagePath) && file_exists($currentImagePath)): ?>
                                 <div class="edit-preview">
@@ -10368,157 +10658,225 @@ renderLedger();
                                     <p>Current Image</p>
                                 </div>
                             <?php endif; ?>
-
-                            <input
-                                type="file"
-                                id="galleryPhoto"
-                                name="photos[]"
-                                accept="image/jpeg,image/png,image/webp"
-                                multiple
-                                hidden
-                            >
-
-                            <label for="galleryPhoto" class="photo-button">
-                                <i class="fa-solid fa-images"></i>
-                                Choose Multiple Photos
-                            </label>
-
-                            <p class="note">
-                                Select between 2 and 15 photos. JPG, PNG or WEBP. Maximum 10MB per photo.
-                            </p>
-
-                            <p id="photoCount">0/15 photos selected</p>
-
-                            <div id="multiPhotoPreview" class="multi-photo-preview"></div>
                         </div>
 
-                        <div class="inp-box rep">
-                          <label> Change product representation (optional)</label>
-                        
+                        <div class="inp-box rep" id="representationField">
 
-                        <!-- REPRESENTATION: IMAGE, COLOR, SHAPE -->
-                        <div class="representation-section">
+                            <label>Change product representation (optional)</label>
 
-                            <div class="rep-options">
-                            <!-- IMAGE OPTION -->
-                            <div class="rep-option active" id="repImageOption">
-                                <label class="rep-header">
-                                <input type="radio" name="representation" value="image" checked id="repImageRadio">
-                                <span class="rep-icon"><i class="fa-solid fa-image"></i></span> Image
-                                </label>
+                            <div class="representation-section">
+
+                                <div class="rep-options">
+
+                                    <!-- IMAGE OPTION -->
+                                    <div class="rep-option active" id="repImageOption">
+                                        <label class="rep-header">
+                                        <input type="radio" name="representation" value="image" checked id="repImageRadio">
+                                        <span class="rep-icon"><i class="fa-solid fa-image"></i></span> Image
+                                        </label>
 
 
-                                <div class="photo-buttons">
+                                        <div class="photo-buttons">
 
-                                    <!-- CHOOSE FROM DEVICE -->
+                                            <!-- CHOOSE FROM DEVICE -->
 
-                                    <label
-                                        for="galleryPhoto"
-                                        class="photo-button"
-                                    >
-                                        📁 Choose from device
-                                    </label>
+                                            <label
+                                                for="editRepresentationPhoto"
+                                                class="photo-button"
+                                            >
+                                                📁 Choose from device
+                                            </label>
 
-                                    <div class="or-divider">or</div>
+                                            <div class="or-divider">or</div>
 
-                                    <!-- TAKE PHOTO -->
+                                            <!-- TAKE PHOTO -->
 
-                                    <label
-                                        id="openCameraButton"
-                                        class="photo-button"
-                                    >
-                                        📷 Take Photo
-                                    </label>
+                                            <label
+                                                id="openCameraButton"
+                                                class="photo-button"
+                                            >
+                                                📷 Take Photo
+                                            </label>
+
+                                        </div>
+
+
+                                        <!--
+                                            Normal gallery/file picker.
+
+                                            IMPORTANT:
+                                            This remains name="photo" so PHP receives:
+
+                                            $_FILES['photo']
+                                        -->
+
+                                        <input
+                                            type="file"
+                                            id="editRepresentationPhoto"
+                                            name="photo"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            hidden
+                                        >
+
+
+                                        <!-- =====================================================
+                                                IMAGE PREVIEW
+                                                ===================================================== -->
+
+                                        <div
+                                            id="photoPreview"
+                                            class="photo-preview"
+                                        >
+
+                                            <img
+                                                id="photoPreviewImage"
+                                                src=""
+                                                alt="Product image preview"
+                                            >
+
+                                            <div
+                                                id="removePhoto"
+                                                class="remove-photo"
+                                            >
+                                                <i class="fa fa-trash"></i>
+                                        </div>
+
+                                        </div>
+
+
+                                        <div class="note">
+
+                                            400×400 – 1600×1600 px • Max 10MB<br>
+                                            Automatically optimized for buyers
+
+                                        </div>
+                                    </div>
+
+
+                                    <!-- COLOR OPTION -->
+                                    <div class="rep-option <?= ($representation === 'color') ? 'active' : '' ?>"
+                                        id="repColorOption">
+
+                                        <label class="rep-header">
+
+                                            <input
+                                                type="radio"
+                                                name="representation"
+                                                value="color"
+                                                id="repColorRadio"
+                                                <?= ($representation === 'color') ? 'checked' : '' ?>
+                                            >
+
+                                            <span class="rep-icon">
+                                                <i class="fa-solid fa-palette"></i>
+                                            </span>
+
+                                            Color
+
+                                        </label>
+
+                                        <div
+                                            class="rep-panel <?= ($representation === 'color') ? '' : 'hidden' ?>"
+                                            id="colorPanel"
+                                        >
+
+                                            <div class="color-picker-wrapper">
+
+                                                <input
+                                                    type="color"
+                                                    id="colorPicker"
+                                                    name="product_color"
+                                                    value="<?= htmlspecialchars(
+                                                        !empty($productColor) ? $productColor : '#3D6CE0',
+                                                        ENT_QUOTES
+                                                    ) ?>"
+                                                >
+
+                                                <span class="color-value" id="colorValue">
+                                                    <?= htmlspecialchars(
+                                                        !empty($productColor) ? strtoupper($productColor) : '#3D6CE0',
+                                                        ENT_QUOTES
+                                                    ) ?>
+                                                </span>
+
+                                            </div>
+
+                                            <div style="font-size:0.75rem;color:#5d728b;margin-top:0.4rem;">
+                                                Pick the dominant color.
+                                            </div>
+
+                                        </div>
+
+                                    </div>
+
+
+                                    <!-- SHAPE OPTION -->
+                                    <div class="rep-option <?= ($representation === 'shape') ? 'active' : '' ?>"
+                                        id="repShapeOption">
+
+                                        <label class="rep-header">
+
+                                            <input
+                                                type="radio"
+                                                name="representation"
+                                                value="shape"
+                                                id="repShapeRadio"
+                                                <?= ($representation === 'shape') ? 'checked' : '' ?>
+                                            >
+
+                                            <span class="rep-icon">
+                                                <i class="fa-solid fa-diamond"></i>
+                                            </span>
+
+                                            Shape
+
+                                        </label>
+
+                                        <div
+                                            class="rep-panel <?= ($representation === 'shape') ? '' : 'hidden' ?>"
+                                            id="shapePanel"
+                                        >
+
+                                            <div class="shape-selector" id="shapeSelector">
+
+                                                <input
+                                                    type="hidden"
+                                                    name="product_shape"
+                                                    id="productShape"
+                                                    value="<?= htmlspecialchars(
+                                                        !empty($productShape) ? $productShape : 'circle',
+                                                        ENT_QUOTES
+                                                    ) ?>"
+                                                >
+
+                                                <div class="shape-btn <?= ($productShape === 'circle') ? 'active' : '' ?>"
+                                                    data-shape="circle">●</div>
+
+                                                <div class="shape-btn <?= ($productShape === 'square') ? 'active' : '' ?>"
+                                                    data-shape="square">■</div>
+
+                                                <div class="shape-btn <?= ($productShape === 'triangle') ? 'active' : '' ?>"
+                                                    data-shape="triangle">▲</div>
+
+                                                <div class="shape-btn <?= ($productShape === 'diamond') ? 'active' : '' ?>"
+                                                    data-shape="diamond">◆</div>
+
+                                                <div class="shape-btn <?= ($productShape === 'star') ? 'active' : '' ?>"
+                                                    data-shape="star">★</div>
+
+                                            </div>
+
+                                            <div style="font-size:0.75rem;color:#5d728b;margin-top:0.4rem;">
+                                                Select a geometric shape.
+                                            </div>
+
+                                        </div>
+
+                                    </div>
 
                                 </div>
 
-
-                                <!--
-                                    Normal gallery/file picker.
-
-                                    IMPORTANT:
-                                    This remains name="photo" so PHP receives:
-
-                                    $_FILES['photo']
-                                -->
-
-                                <input
-                                    type="file"
-                                    id="galleryPhoto"
-                                    name="photo"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    hidden
-                                >
-
-
-                                <!-- =====================================================
-                                        IMAGE PREVIEW
-                                        ===================================================== -->
-
-                                <div
-                                    id="photoPreview"
-                                    class="photo-preview"
-                                >
-
-                                    <img
-                                        id="photoPreviewImage"
-                                        src=""
-                                        alt="Product image preview"
-                                    >
-
-                                    <div
-                                        id="removePhoto"
-                                        class="remove-photo"
-                                    >
-                                        <i class="fa fa-trash"></i>
-                                </div>
-
-                                </div>
-
-
-                                <div class="note">
-
-                                    400×400 – 1600×1600 px • Max 10MB<br>
-                                    Automatically optimized for buyers
-
-                                </div>
                             </div>
-
-                            <!-- COLOR OPTION -->
-                            <div class="rep-option" id="repColorOption">
-                                <label class="rep-header">
-                                <input type="radio" name="representation" value="color" id="repColorRadio">
-                                <span class="rep-icon"><i class="fa-solid fa-palette"></i></span> Color
-                                </label>
-                                <div class="rep-panel hidden" id="colorPanel">
-                                <div class="color-picker-wrapper">
-                                    <input type="color" id="colorPicker" value="#3D6CE0">
-                                    <span class="color-value" id="colorValue">#3D6CE0</span>
-                                </div>
-                                <div style="font-size:0.75rem; color:#5d728b; margin-top:0.4rem;">Pick the dominant color.</div>
-                                </div>
-                            </div>
-
-                            <!-- SHAPE OPTION -->
-                            <div class="rep-option" id="repShapeOption">
-                                <label class="rep-header">
-                                <input type="radio" name="representation" value="shape" id="repShapeRadio">
-                                <span class="rep-icon"><i class="fa-solid fa-diamond"></i></span> Shape
-                                </label>
-                                <div class="rep-panel hidden" id="shapePanel">
-                                <div class="shape-selector" id="shapeSelector">
-                                    <div type="button" class="shape-btn active" data-shape="circle" aria-label="circle">●</div>
-                                    <div type="button" class="shape-btn" data-shape="square" aria-label="square">■</div>
-                                    <div type="button" class="shape-btn" data-shape="triangle" aria-label="triangle">▲</div>
-                                    <div type="button" class="shape-btn" data-shape="diamond" aria-label="diamond">◆</div>
-                                    <div type="button" class="shape-btn" data-shape="star" aria-label="star">★</div>
-                                </div>
-                                <div style="font-size:0.75rem; color:#5d728b; margin-top:0.4rem;">Select a geometric shape.</div>
-                                </div>
-                            </div>
-                            </div>
-                        </div>
-                          
 
                         </div>
                       
@@ -10688,10 +11046,17 @@ renderLedger();
             "galleryPhoto"
         );
 
+    const representationPhoto =
+    document.getElementById("editRepresentationPhoto") ||
+    document.getElementById("representationPhoto");
+
     const openCameraButton =
         document.getElementById(
             "openCameraButton"
         );
+
+    const galleryCameraButton =
+        document.getElementById("galleryCameraButton");
 
     const closeCameraButton =
         document.getElementById(
@@ -10740,6 +11105,10 @@ renderLedger();
 
     let previewURL = null;
 
+    // Determines whether the camera photo goes to the
+    // representation input or the public gallery.
+    let cameraTarget = "representation";
+
 
     const MAX_FILE_SIZE =
         10 * 1024 * 1024;
@@ -10781,24 +11150,32 @@ renderLedger();
 
         for (const file of newFiles) {
 
-            if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-                alert("Only JPG, PNG and WEBP images are allowed.");
-                continue;
-            }
+            addGalleryPhoto(file);
 
-            if (file.size > MAX_FILE_SIZE) {
-                alert(file.name + " exceeds the 10MB limit.");
-                continue;
-            }
-
-            selectedProductPhotos.push(file);
         }
 
         updateMultiplePhotoInput();
         renderMultiplePhotoPreviews();
 
     });
+    
+    /* =========================================
+    SINGLE REPRESENTATION IMAGE PREVIEW
+    ========================================= */
 
+    if (representationPhoto) {
+
+        representationPhoto.addEventListener("change", function () {
+
+            const file = this.files[0];
+
+            if (file) {
+                useProductPhoto(file);
+            }
+
+        });
+
+    }
 
     function updateMultiplePhotoInput() {
 
@@ -10826,8 +11203,7 @@ renderLedger();
             const image = document.createElement("img");
             image.src = previewURL;
 
-            const removeButton = document.createElement("button");
-            removeButton.type = "button";
+            const removeButton = document.createElement("div");
             removeButton.className = "multi-photo-remove";
             removeButton.innerHTML = '<i class="fa-solid fa-trash"></i>';
 
@@ -10852,96 +11228,143 @@ renderLedger();
     }
 
     /* =====================================================
-       OPEN CAMERA
-       ===================================================== */
+    ADD CAMERA PHOTO TO PUBLIC GALLERY
+    ===================================================== */
 
-    openCameraButton.addEventListener(
-        "click",
-        async function () {
+    function addGalleryPhoto(file) {
 
-            /*
-             * Make sure the browser supports
-             * camera access.
-             */
+        if (!galleryPhoto) {
+            alert("Gallery photo input was not found.");
+            return;
+        }
 
-            if (
-                !navigator.mediaDevices ||
-                !navigator.mediaDevices.getUserMedia
-            ) {
+        // Check file format
+        if (
+            ![
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+            ].includes(file.type)
+        ) {
 
-                alert(
-                    "Your browser does not support camera access. Please choose a photo from your device."
-                );
+            alert("Only JPG, PNG and WEBP images are allowed.");
 
-                return;
+            return;
+        }
 
-            }
+        // Check file size
+        if (file.size > MAX_FILE_SIZE) {
 
+            alert("Each photo must not exceed 10MB.");
 
-            try {
+            return;
+        }
 
-                cameraStream =
-                    await navigator.mediaDevices
-                        .getUserMedia({
+        // Maximum 15 photos
+        if (selectedProductPhotos.length >= 15) {
 
-                            video: {
+            alert("You can select a maximum of 15 photos.");
 
-                                facingMode: {
-                                    ideal: "environment"
-                                },
+            return;
+        }
 
-                                /*
-                                 * Do NOT request
-                                 * a huge camera resolution.
-                                 *
-                                 * We only need a good
-                                 * product image.
-                                 */
+        // Add captured photo to gallery
+        selectedProductPhotos.push(file);
 
-                                width: {
-                                    ideal: 1280
-                                },
+        // Synchronise files with the input
+        updateMultiplePhotoInput();
 
-                                height: {
-                                    ideal: 960
-                                }
+        // Refresh previews
+        renderMultiplePhotoPreviews();
 
-                            },
+    }
 
-                            audio: false
+    /* =====================================================
+    OPEN CAMERA
+    ===================================================== */
 
-                        });
+    async function openProductCamera(target = "representation") {
 
+        cameraTarget = target;
 
-                cameraVideo.srcObject =
-                    cameraStream;
+        if (
+            !navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia
+        ) {
 
+            alert(
+                "Your browser does not support camera access. Please choose a photo from your device."
+            );
 
-                cameraModal.classList.add(
-                    "active"
-                );
+            return;
+        }
 
+        try {
 
-                await cameraVideo.play();
+            cameraStream =
+                await navigator.mediaDevices.getUserMedia({
 
+                    video: {
 
-            } catch (error) {
+                        facingMode: {
+                            ideal: "environment"
+                        },
 
-                console.error(
-                    "Camera error:",
-                    error
-                );
+                        width: {
+                            ideal: 1280
+                        },
 
+                        height: {
+                            ideal: 960
+                        }
 
-                alert(
-                    "Unable to access the camera. Please allow camera permission or choose a photo from your device."
-                );
+                    },
 
-            }
+                    audio: false
+
+                });
+
+            cameraVideo.srcObject = cameraStream;
+
+            cameraModal.classList.add("active");
+
+            await cameraVideo.play();
+
+        } catch (error) {
+
+            console.error("Camera error:", error);
+
+            alert(
+                "Unable to access the camera. Please allow camera permission or choose a photo from your device."
+            );
 
         }
-    );
 
+    }
+
+
+    // Representation camera
+    if (openCameraButton) {
+
+        openCameraButton.addEventListener("click", function () {
+
+            openProductCamera("representation");
+
+        });
+
+    }
+
+
+    // Public gallery camera
+    if (galleryCameraButton) {
+
+        galleryCameraButton.addEventListener("click", function () {
+
+            openProductCamera("gallery");
+
+        });
+
+    }
 
     /* =====================================================
        CAPTURE PHOTO
@@ -11061,11 +11484,17 @@ renderLedger();
                         );
 
 
-                    useProductPhoto(file);
+                    if (cameraTarget === "gallery") {
 
+                        addGalleryPhoto(file);
+
+                    } else {
+
+                        useProductPhoto(file);
+
+                    }
 
                     closeCamera();
-
 
                 },
 
@@ -11079,135 +11508,64 @@ renderLedger();
     );
 
     /* =====================================================
-    USE PRODUCT PHOTO
+    USE PRODUCT REPRESENTATION PHOTO
     ===================================================== */
 
     function useProductPhoto(file) {
 
-    if (
-        ![
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-        ].includes(file.type)
-    ) {
-
-        alert(
-            "Please select a JPG, PNG or WEBP image."
-        );
-
-        return;
-
-    }
-
-
-    if (file.size > MAX_FILE_SIZE) {
-
-        alert(
-            "The image must not exceed 10MB."
-        );
-
-        return;
-
-    }
-
-    /* =====================================================
-    MULTIPLE PHOTO CAMERA SUPPORT - EDIT MODE
-    ===================================================== */
-
-    if (galleryPhoto.multiple) {
-
-        if (selectedProductPhotos.length >= 15) {
-            alert("You can select a maximum of 15 photos.");
+        if (!representationPhoto) {
+            alert("Representation photo input was not found.");
             return;
         }
 
-        selectedProductPhotos.push(file);
+        if (
+            ![
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+            ].includes(file.type)
+        ) {
+            alert("Please select a JPG, PNG or WEBP image.");
+            return;
+        }
 
-        updateMultiplePhotoInput();
-        renderMultiplePhotoPreviews();
+        if (file.size > MAX_FILE_SIZE) {
+            alert("The image must not exceed 10MB.");
+            return;
+        }
 
-        return;
-    }
+        // Store the selected representation image
+        selectedProductPhoto = file;
 
-    /*
-        * Store selected file.
-        */
-    selectedProductPhoto = file;
+        // Attach image to the correct input: name="photo"
+        try {
 
+            const dataTransfer = new DataTransfer();
 
-    /*
-        * IMPORTANT:
-        *
-        * Put the selected/captured file into
-        * the REAL file input.
-        *
-        * This makes both:
-        *
-        *     Gallery photo
-        *
-        * and
-        *
-        *     Camera photo
-        *
-        * behave exactly the same during
-        * normal form submission.
-        */
+            dataTransfer.items.add(file);
 
-    try {
+            representationPhoto.files = dataTransfer.files;
 
-        const dataTransfer =
-            new DataTransfer();
+        } catch (error) {
 
-        dataTransfer.items.add(file);
+            console.error("Unable to attach photo:", error);
 
-        galleryPhoto.files =
-            dataTransfer.files;
+            alert("Unable to attach the photo. Please try again.");
 
-    } catch (error) {
+            return;
+        }
 
-        console.error(
-            "Unable to attach photo to form:",
-            error
-        );
+        // Release previous preview URL
+        if (previewURL) {
+            URL.revokeObjectURL(previewURL);
+        }
 
-        alert(
-            "Unable to attach the photo. Please try again."
-        );
+        // Generate new preview
+        previewURL = URL.createObjectURL(file);
 
-        return;
+        photoPreviewImage.src = previewURL;
 
-    }
-
-
-    /*
-        * Release previous preview.
-        */
-
-    if (previewURL) {
-
-        URL.revokeObjectURL(
-            previewURL
-        );
-
-    }
-
-
-    /*
-        * Create preview.
-        */
-
-    previewURL =
-        URL.createObjectURL(file);
-
-
-    photoPreviewImage.src =
-        previewURL;
-
-
-    photoPreview.style.display =
-        "block";
-
+        photoPreview.style.display = "block";
     }
 
 
@@ -11325,6 +11683,115 @@ productForm.addEventListener("submit", function (event) {
     }
 
 });
+/* =====================================================
+   PUBLIC / PRIVATE PRODUCT VISIBILITY CONTROL
+   ===================================================== */
+
+const publicToggle = document.getElementById("publicToggle");
+
+const switchState = document.getElementById("switchState");
+
+const isPublicInput = document.getElementById("isPublicInput");
+
+const descriptionField = document.getElementById("publicDescriptionField");
+
+const originalPriceField = document.getElementById("publicOriginalPriceField");
+
+const buyingPriceGroup = document.getElementById("buyingPriceGroup");
+
+const buyingPriceInput = document.getElementById("buyingPrice");
+
+const galleryField = document.getElementById("publicGalleryField");
+
+const representationField = document.getElementById("representationField");
+
+
+function updatePublicMode() {
+
+    if (!publicToggle) return;
+
+    const isPublic =
+        publicToggle.getAttribute("aria-checked") === "true";
+
+    // Update switch appearance and accessibility state
+    publicToggle.setAttribute(
+        "aria-checked",
+        isPublic ? "true" : "false"
+    );
+
+    switchState.textContent = isPublic ? "ON" : "OFF";
+
+    isPublicInput.value = isPublic ? "1" : "0";
+
+    // Description: public only
+    if (descriptionField) {
+        descriptionField.hidden = !isPublic;
+    }
+
+    // Original price: public only
+    if (originalPriceField) {
+        originalPriceField.hidden = !isPublic;
+    }
+
+    // Buying price: private only
+    if (buyingPriceGroup) {
+        buyingPriceGroup.hidden = isPublic;
+    }
+
+    // Do not require a hidden buying price
+    if (buyingPriceInput) {
+        buyingPriceInput.required = !isPublic;
+    }
+
+    // Multiple photos: public only
+    if (galleryField) {
+        galleryField.hidden = !isPublic;
+    }
+
+    // Image, colour and shape representation: private only
+    if (representationField) {
+        representationField.hidden = isPublic;
+    }
+}
+
+
+// Toggle when clicked
+if (publicToggle) {
+
+    publicToggle.addEventListener("click", function () {
+
+        const currentlyPublic =
+            this.getAttribute("aria-checked") === "true";
+
+        this.setAttribute(
+            "aria-checked",
+            currentlyPublic ? "false" : "true"
+        );
+
+        updatePublicMode();
+
+    });
+
+    // Apply the correct state when the edit form loads
+    updatePublicMode();
+}
+
+const descriptionInput = document.getElementById("description");
+const descriptionCounter = document.getElementById("descriptionCounter");
+
+if (descriptionInput) {
+
+    function validateDescription() {
+        const length = descriptionInput.value.trim().length;
+
+        descriptionCounter.textContent =
+            `${length}/150 characters`;
+    }
+
+    descriptionInput.addEventListener("input", validateDescription);
+
+    validateDescription();
+}
 
 </script>
 

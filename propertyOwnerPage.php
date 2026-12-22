@@ -261,31 +261,66 @@ $editProductId = null;
 
 if (isset($_GET['edit_product_id'])) {
 
-  $editProductId = intval($_GET['edit_product_id']);
+  $editProductId = (int) $_GET['edit_product_id'];
 
   $stmt = $conn->prepare("
-    SELECT product_name, category, buying_price, selling_price, stock_quantity, image_path
-    FROM productservicesrentals
-    WHERE product_id = ? AND user_id = ?
-    LIMIT 1
+      SELECT
+          product_name,
+          description,
+          category,
+          custom_category_id,
+          custom_subcategory_id,
+          sale_type,
+          unit,
+          buying_price,
+          selling_price,
+          original_price,
+          stock_quantity,
+          image_path,
+          representation,
+          product_color,
+          product_shape,
+          is_public
+      FROM productservicesrentals
+      WHERE product_id = ?
+        AND user_id = ?
+      LIMIT 1
   ");
 
   $stmt->bind_param("ii", $editProductId, $user_id);
   $stmt->execute();
+
   $result = $stmt->get_result();
 
   if ($result && $result->num_rows === 1) {
 
-    $product = $result->fetch_assoc();
+      $product = $result->fetch_assoc();
 
-    $productName = $product['product_name'];
-    $category    = $product['category'];
-    $buyingPrice       = $product['buying_price'];
-    $sellingPrice       = $product['selling_price'];
-    $stock       = $product['stock_quantity'];
-    $currentImagePath = $product['image_path'];
+      $productName       = $product['product_name'];
+      $description       = $product['description'];
+      $category          = $product['category'];
+      $customCategoryId  = $product['custom_category_id'];
+      $customSubcategoryId = $product['custom_subcategory_id'];
 
-    $editMode = true;
+      $saleType          = $product['sale_type'];
+      $unit              = $product['unit'];
+
+      $buyingPrice       = $product['buying_price'];
+      $sellingPrice      = $product['selling_price'];
+      $originalPrice     = $product['original_price'];
+
+      $stock             = $product['stock_quantity'];
+
+      $currentImagePath  = $product['image_path'];
+
+      // PRODUCT REPRESENTATION
+      $representation    = $product['representation'] ?? 'image';
+      $productColor      = $product['product_color'] ?? '';
+      $productShape      = $product['product_shape'] ?? 'circle';
+
+      $isPublic          = (int) $product['is_public'];
+
+      $editMode = true;
   }
 
   $stmt->close();

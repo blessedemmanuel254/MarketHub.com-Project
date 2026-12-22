@@ -5525,7 +5525,7 @@ opacity: .875;
   border-radius: 4px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   padding: 20px;
-  width: 80%;
+  width: clamp(300px, 100%, 1000px);
 }
 
 .tab-content .tab-panel .form-wrapper.agency form select, .tab-panel-admin .form-wrapper form select {
@@ -5626,10 +5626,11 @@ opacity: .875;
   font-size: 0.68rem;
   font-weight: 750;
   letter-spacing: 0.04em;
+  min-width: 84px;
 }
 
 .tab-content .tab-panel .form-wrapper form .card-topbar .visibility-control .switch-track {
-  width: 45px;
+  width: 48px;
   height: 25px;
   border-radius: 2rem;
   background: #898888;
@@ -5779,6 +5780,10 @@ opacity: .875;
   color: #0f0f0f;
 }
 
+.tab-content .tab-panel .form-wrapper form .inp-box div#buyingPriceGroup, .tab-content .tab-panel .form-wrapper form .inp-box div#publicOriginalPriceField {
+  width: 100%;
+} 
+
 .tab-content .tab-panel .form-wrapper form .inp-box small#customCategoryMessage {
   color: #b36b00;
 }
@@ -5809,7 +5814,7 @@ opacity: .875;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
   gap: 10px;
-  margin-top: 15px;
+  width: 100%;
 }
 
 .multi-photo-item {
@@ -5827,23 +5832,14 @@ opacity: .875;
   object-fit: cover;
 }
 
-.multi-photo-remove {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 25px;
-  height: 25px;
-  border: none;
-  border-radius: 50%;
-  background: #e53935;
-  color: white;
-  cursor: pointer;
-}
-
 .tab-content .tab-panel .form-wrapper form .inp-box .note, .tab-panel-admin .form-wrapper form .inp-box .note, .rep-option .note {
   font-size: 12px;
   color: #898888;
   margin: 0 auto;
+}
+
+.tab-content .tab-panel .form-wrapper form .inp-box#publicGalleryField .note {
+  margin: 0;
 }
 
 .tab-content .tab-panel .form-wrapper form .inp-box button, .tab-panel-admin .form-wrapper form .inp-box button, body form.subG-form button {
@@ -7919,7 +7915,7 @@ ORDER CHAT LOCATION-TRACKING CSS
 }
 
 
-.remove-photo {
+.remove-photo, .multi-photo-remove {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -7937,7 +7933,7 @@ ORDER CHAT LOCATION-TRACKING CSS
   cursor: pointer;
 }
 
-.remove-photo:hover {
+.remove-photo:hover, .multi-photo-remove:hover {
   opacity: .875;
 }
 
@@ -13352,7 +13348,7 @@ main#sellerMain .store-search-empty {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-.rep-option .photo-button {
+.rep-option .photo-button, .inp-box .photo-button {
   min-width: fit-content;
 }
 
@@ -13593,11 +13589,11 @@ main#sellerMain .store-search-empty {
 
     justify-content: center;
 
-    font-size: clamp(65px, 12vw, 110px);
+    font-size: clamp(80px, 12vw, 110px);
 
     line-height: 1;
 
-    color: #088000;
+    color: #898888;
 
 }
 
@@ -13606,31 +13602,31 @@ main#sellerMain .store-search-empty {
 
 .shape-circle {
 
-    font-size: clamp(85px, 15vw, 120px);
+    font-size: clamp(100px, 15vw, 120px);
 
 }
 
 .shape-square {
 
-    font-size: clamp(85px, 15vw, 120px);
+    font-size: clamp(100px, 15vw, 120px);
 
 }
 
 .shape-triangle {
 
-    font-size: clamp(85px, 15vw, 120px);
+    font-size: clamp(100px, 15vw, 120px);
 
 }
 
 .shape-diamond {
 
-    font-size: clamp(85px, 15vw, 120px);
+    font-size: clamp(100px, 15vw, 120px);
 
 }
 
 .shape-star {
 
-    font-size: clamp(85px, 15vw, 120px);
+    font-size: clamp(100px, 15vw, 120px);
 
 }
 
@@ -13703,13 +13699,14 @@ main#sellerMain .store-search-empty {
 }
 
 .sales-shape-symbol {
-    font-size: clamp(65px, 10vw, 105px);
-    line-height: 1;
-    color: #088000;
+    font-size: clamp(80px, 10vw, 105px);
+    color: #898888;
 
     display: flex;
     align-items: center;
     justify-content: center;
+    width: fit-content;
+    height: fit-content;
 }
 
 .sales-shape-symbol.shape-circle,
@@ -13717,9 +13714,8 @@ main#sellerMain .store-search-empty {
 .sales-shape-symbol.shape-triangle,
 .sales-shape-symbol.shape-diamond,
 .sales-shape-symbol.shape-star {
-    font-size: clamp(65px, 10vw, 105px);
+    font-size: clamp(100px, 10vw, 105px);
 }
-
 
 /* STOCK INDICATOR MUST STAY ABOVE VISUAL */
 
@@ -13899,4 +13895,9 @@ main#sellerMain .store-search-empty {
         25% 0%, 75% 0%, 100% 50%,
         75% 100%, 25% 100%, 0% 50%
     );
+}
+
+/* Ensure visibility switch properly hides and shows form sections */
+[hidden] {
+  display: none !important;
 }
