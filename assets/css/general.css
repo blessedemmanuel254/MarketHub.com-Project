@@ -13550,29 +13550,15 @@ main#sellerMain .store-search-empty {
    COLOR REPRESENTATION
    ========================================================= */
 
-.product-visual-color {
-
-    background: #f7f8f7;
-
-}
-
 .product-color-swatch {
 
-    width: 65%;
+    width: 100%;
 
     aspect-ratio: 1 / 1;
 
-    border-radius: 50%;
-
     display: block;
 
-    background: #ddd;
-
-    border: 1px solid rgba(0,0,0,0.08);
-
-    box-shadow:
-        0 5px 15px rgba(0,0,0,0.10),
-        inset 0 0 0 1px rgba(255,255,255,0.15);
+    border: none;
 
 }
 
@@ -13701,17 +13687,12 @@ main#sellerMain .store-search-empty {
 }
 
 .sales-color-swatch {
-    width: 65%;
+    width: 100%;
     aspect-ratio: 1 / 1;
 
     display: block;
-    border-radius: 50%;
 
-    border: 1px solid rgba(0,0,0,0.08);
-
-    box-shadow:
-        0 4px 12px rgba(0,0,0,0.12),
-        inset 0 0 0 1px rgba(255,255,255,0.15);
+    border: none;
 }
 
 
