@@ -2578,6 +2578,72 @@ if (isset($_GET['edit_product_id'])) {
   }
 
   $stmt->close();
+    $existingGalleryImages = [];
+
+    /*
+    * Fetch images already stored in product_images.
+    */
+    $stmt = $conn->prepare("
+        SELECT
+            image_id,
+            image_path,
+            is_primary,
+            display_order
+        FROM product_images
+        WHERE product_id = ?
+        ORDER BY is_primary DESC, display_order ASC, image_id ASC
+    ");
+
+    $stmt->bind_param("i", $editProductId);
+    $stmt->execute();
+
+    $result = $stmt->get_result();
+
+    while ($image = $result->fetch_assoc()) {
+
+        $existingGalleryImages[] = $image;
+
+    }
+
+    $stmt->close();
+
+
+    /*
+    * Make sure the existing primary image is included.
+    *
+    * This also supports products created before
+    * product_images was introduced.
+    */
+    if (!empty($currentImagePath)) {
+
+        $primaryExists = false;
+
+        foreach ($existingGalleryImages as $image) {
+
+            if ($image['image_path'] === $currentImagePath) {
+
+                $primaryExists = true;
+                break;
+
+            }
+
+        }
+
+        if (!$primaryExists) {
+
+            array_unshift(
+                $existingGalleryImages,
+                [
+                    'image_id' => 0,
+                    'image_path' => $currentImagePath,
+                    'is_primary' => 1,
+                    'display_order' => 1
+                ]
+            );
+
+        }
+
+    }
 }
 
 // ---------- ADD PRODUCT ----------
@@ -3525,6 +3591,10 @@ $stmt = $conn->prepare("
         image_path,
         image_hash,
         image_phash,
+        image_width,
+        image_height,
+        image_size_kb,
+        image_format,
         category,
         custom_category_id,
         custom_subcategory_id
@@ -3560,6 +3630,143 @@ $imageToSave=$currentImage;
 $imgHash=$currentHash;
 $imgPhash=$currentPhash;
 
+/* =========================================================
+   PUBLIC GALLERY VALIDATION
+========================================================= */
+
+$galleryUploads = [];
+
+$existingGalleryPaths = [];
+
+/*
+ * Fetch all existing gallery image paths.
+ */
+$stmt = $conn->prepare("
+    SELECT image_path
+    FROM product_images
+    WHERE product_id = ?
+");
+
+$stmt->bind_param("i", $editProductId);
+$stmt->execute();
+
+$result = $stmt->get_result();
+
+while ($image = $result->fetch_assoc()) {
+
+    $existingGalleryPaths[] = $image['image_path'];
+
+}
+
+$stmt->close();
+
+
+/*
+ * Include the original primary image if it
+ * has not yet been registered in product_images.
+ */
+if (
+    !empty($currentImage) &&
+    !in_array($currentImage, $existingGalleryPaths, true)
+) {
+
+    $existingGalleryPaths[] = $currentImage;
+
+}
+
+
+/*
+ * Count newly uploaded gallery images.
+ */
+if ($isPublic && isset($_FILES['photos'])) {
+
+    $files = $_FILES['photos'];
+
+    foreach ($files['name'] as $index => $name) {
+
+        $uploadError = $files['error'][$index];
+
+        // Ignore empty file input slots.
+        if ($uploadError === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+
+        if ($uploadError !== UPLOAD_ERR_OK) {
+
+            $error = "One or more gallery images failed to upload.";
+            break;
+
+        }
+
+        $galleryUploads[] = [
+
+            'tmp_name' => $files['tmp_name'][$index],
+
+            'name' => $name,
+
+            'size' => $files['size'][$index]
+
+        ];
+
+    }
+
+}
+
+
+/*
+ * Calculate the complete gallery size.
+ */
+$totalGalleryImages =
+    count($existingGalleryPaths) +
+    count($galleryUploads);
+
+
+/*
+ * Public products must have at least 2 images.
+ */
+if (
+    empty($error) &&
+    $isPublic &&
+    $totalGalleryImages < 2
+) {
+
+    $error =
+        "A public product must have at least 2 images. "
+        . "Your product currently has "
+        . count($existingGalleryPaths)
+        . " existing image(s).";
+
+}
+
+
+/*
+ * Maximum gallery images.
+ */
+if (
+    empty($error) &&
+    $isPublic &&
+    $totalGalleryImages > 15
+) {
+
+    $error =
+        "A product gallery cannot contain more than 15 images.";
+
+}
+
+
+/*
+ * Validate description again on the server.
+ */
+if (
+    empty($error) &&
+    $isPublic &&
+    mb_strlen(trim($description), 'UTF-8') < 50
+) {
+
+    $error =
+        "Product description must contain at least 50 characters.";
+
+}
 
 /* ---------- IF USER UPLOADS NEW IMAGE ---------- */
 $newImageUploaded = false;
@@ -4054,93 +4261,481 @@ if (
    UPDATE PRODUCT
 ========================================= */
 
+/* =========================================================
+   UPDATE PRODUCT AND SAVE PUBLIC GALLERY
+========================================================= */
+
 if (empty($error)) {
 
-    $stmt = $conn->prepare("
-        UPDATE productservicesrentals
-        SET
-            product_name = ?,
-            description = ?,
-            category = ?,
-            custom_category_id = ?,
-            custom_subcategory_id = ?,
-            sale_type = ?,
-            unit = ?,
-            buying_price = ?,
-            selling_price = ?,
-            stock_quantity = ?,
-            original_price = ?,
-            image_path = ?,
-            image_hash = ?,
-            image_phash = ?,
-            representation = ?,
-            product_color = ?,
-            product_shape = ?,
-            is_public = ?
+    $conn->begin_transaction();
 
-        WHERE product_id = ?
-          AND user_id = ?
-    ");
+    $savedGalleryFiles = [];
 
-    $stmt->bind_param(
-        "sssiissddddssssssiii",
+    try {
 
-        $productName,
-        $description,
-        $category,
+        /* =========================================
+           UPDATE MAIN PRODUCT
+        ========================================= */
 
-        $customCategoryId,
-        $customSubcategoryId,
+        $stmt = $conn->prepare("
+            UPDATE productservicesrentals
+            SET
+                product_name = ?,
+                description = ?,
+                category = ?,
+                custom_category_id = ?,
+                custom_subcategory_id = ?,
+                sale_type = ?,
+                unit = ?,
+                buying_price = ?,
+                selling_price = ?,
+                stock_quantity = ?,
+                original_price = ?,
+                image_path = ?,
+                image_hash = ?,
+                image_phash = ?,
+                representation = ?,
+                product_color = ?,
+                product_shape = ?,
+                is_public = ?
 
-        $saleType,
-        $unit,
+            WHERE product_id = ?
+              AND user_id = ?
+        ");
 
-        $buyingPrice,
-        $sellingPrice,
-        $stock,
-        $originalPrice,
+        $stmt->bind_param(
+            "sssiissddddssssssiii",
 
-        $imageToSave,
-        $imgHash,
-        $imgPhash,
+            $productName,
+            $description,
+            $category,
 
-        $representation,
-        $productColor,
-        $productShape,
+            $customCategoryId,
+            $customSubcategoryId,
 
-        $isPublic,
+            $saleType,
+            $unit,
 
-        $editProductId,
-        $user_id
-    );
+            $buyingPrice,
+            $sellingPrice,
+            $stock,
+            $originalPrice,
 
-    if ($stmt->execute()) {
+            $imageToSave,
+            $imgHash,
+            $imgPhash,
+
+            $representation,
+            $productColor,
+            $productShape,
+
+            $isPublic,
+
+            $editProductId,
+            $user_id
+        );
+
+        if (!$stmt->execute()) {
+
+            throw new Exception(
+                "Product update failed: " . $stmt->error
+            );
+
+        }
+
+        $stmt->close();
 
 
+        /* =========================================
+           SAVE PUBLIC GALLERY
+        ========================================= */
 
-      $success = "Product updated successfully! <span class='redirect-msg'></span>";
+        if ($isPublic) {
 
-      $productName = '';
-      $category = '';
-      $customCategoryId = null;
-      $customSubcategoryId = null;
-      $saleType = 'Each';
-      $unit = 'Each';
-      $buyingPrice = '';
-      $sellingPrice = '';
-      $stock = '';
-      $originalPrice = '';
+            /*
+             * Check whether the primary image already
+             * exists in product_images.
+             */
 
-    } else {
+            $primaryExists = false;
 
-        $error = "Update failed: " . $stmt->error;
+            $stmt = $conn->prepare("
+                SELECT image_id
+                FROM product_images
+                WHERE product_id = ?
+                  AND image_path = ?
+                LIMIT 1
+            ");
+
+            $stmt->bind_param(
+                "is",
+                $editProductId,
+                $currentImage
+            );
+
+            $stmt->execute();
+
+            $primaryExists =
+                $stmt->get_result()->num_rows > 0;
+
+            $stmt->close();
+
+
+            /*
+             * Register legacy primary image.
+             */
+
+            if (!empty($currentImage) && !$primaryExists) {
+
+                $primaryWidth =
+                    (int) ($row['image_width'] ?? 0);
+
+                $primaryHeight =
+                    (int) ($row['image_height'] ?? 0);
+
+                $primarySize =
+                    (float) ($row['image_size_kb'] ?? 0);
+
+                $primaryFormat =
+                    $row['image_format'] ?? 'webp';
+
+                $primaryHash =
+                    $row['image_hash'] ?? '';
+
+                $primaryPhash =
+                    $row['image_phash'] ?? '';
+
+                $stmt = $conn->prepare("
+                    INSERT INTO product_images
+                    (
+                        product_id,
+                        image_path,
+                        image_hash,
+                        image_width,
+                        image_height,
+                        image_size_kb,
+                        image_format,
+                        image_phash,
+                        is_primary,
+                        display_order
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
+                ");
+
+                $stmt->bind_param(
+                    "issiidss",
+
+                    $editProductId,
+                    $currentImage,
+                    $primaryHash,
+                    $primaryWidth,
+                    $primaryHeight,
+                    $primarySize,
+                    $primaryFormat,
+                    $primaryPhash
+                );
+
+                if (!$stmt->execute()) {
+
+                    throw new Exception(
+                        "Failed to register primary image."
+                    );
+
+                }
+
+                $stmt->close();
+
+            }
+
+
+            /*
+             * Determine next display order.
+             */
+
+            $stmt = $conn->prepare("
+                SELECT COALESCE(MAX(display_order), 0) AS max_order
+                FROM product_images
+                WHERE product_id = ?
+            ");
+
+            $stmt->bind_param("i", $editProductId);
+
+            $stmt->execute();
+
+            $maxOrder = (int) $stmt->get_result()
+                ->fetch_assoc()['max_order'];
+
+            $stmt->close();
+
+
+            /*
+             * Process and insert additional gallery images.
+             */
+
+            foreach ($galleryUploads as $upload) {
+
+                $imageData = processGalleryImage(
+                    $upload['tmp_name'],
+                    'uploads/products/'
+                );
+
+                $savedGalleryFiles[] =
+                    $imageData['image_path'];
+
+                $maxOrder++;
+
+                $stmt = $conn->prepare("
+                    INSERT INTO product_images
+                    (
+                        product_id,
+                        image_path,
+                        image_hash,
+                        image_width,
+                        image_height,
+                        image_size_kb,
+                        image_format,
+                        image_phash,
+                        is_primary,
+                        display_order
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                ");
+
+                $stmt->bind_param(
+                    "issiidssi",
+
+                    $editProductId,
+
+                    $imageData['image_path'],
+                    $imageData['image_hash'],
+
+                    $imageData['image_width'],
+                    $imageData['image_height'],
+
+                    $imageData['image_size_kb'],
+                    $imageData['image_format'],
+                    $imageData['image_phash'],
+
+                    $maxOrder
+                );
+
+                if (!$stmt->execute()) {
+
+                    throw new Exception(
+                        "Failed to save gallery image."
+                    );
+
+                }
+
+                $stmt->close();
+
+            }
+
+        }
+
+
+        /* =========================================
+           COMMIT
+        ========================================= */
+
+        $conn->commit();
+
+        $success =
+            "Product updated successfully! "
+            . "<span class='redirect-msg'></span>";
+
+        $productName = '';
+        $category = '';
+        $customCategoryId = null;
+        $customSubcategoryId = null;
+        $saleType = 'Each';
+        $unit = 'Each';
+        $buyingPrice = '';
+        $sellingPrice = '';
+        $stock = '';
+        $originalPrice = '';
+
+    } catch (Throwable $e) {
+
+        $conn->rollback();
+
+        /*
+         * Remove newly created image files if
+         * the database transaction fails.
+         */
+        foreach ($savedGalleryFiles as $file) {
+
+            if (file_exists($file)) {
+                unlink($file);
+            }
+
+        }
+
+        $error = $e->getMessage();
 
     }
 
-    $stmt->close();
+}
+}
+
+function processGalleryImage($tmpFile, $uploadDir) {
+
+    $mime = mime_content_type($tmpFile);
+
+    $allowed = [
+        'image/jpeg',
+        'image/png',
+        'image/webp'
+    ];
+
+    if (!in_array($mime, $allowed, true)) {
+
+        throw new Exception("Invalid gallery image format.");
+
+    }
+
+    $fileSize = filesize($tmpFile);
+
+    if ($fileSize > 10 * 1024 * 1024) {
+
+        throw new Exception("Each gallery image must not exceed 10MB.");
+
+    }
+
+    $info = getimagesize($tmpFile);
+
+    if (!$info) {
+
+        throw new Exception("Invalid image file.");
+
+    }
+
+    if ($info[0] < 400 || $info[1] < 400) {
+
+        throw new Exception(
+            "Gallery images must be at least 400 × 400 pixels."
+        );
+
+    }
+
+    switch ($mime) {
+
+        case 'image/jpeg':
+
+            $source = imagecreatefromjpeg($tmpFile);
+
+            if ($source) {
+
+                $source = fixImageOrientation(
+                    $source,
+                    $tmpFile,
+                    $mime
+                );
+
+            }
+
+            break;
+
+        case 'image/png':
+
+            $source = imagecreatefrompng($tmpFile);
+            break;
+
+        case 'image/webp':
+
+            $source = imagecreatefromwebp($tmpFile);
+            break;
+
+        default:
+
+            throw new Exception("Unsupported image format.");
+
+    }
+
+    if (!$source) {
+
+        throw new Exception("Unable to process gallery image.");
+
+    }
+
+    $width = imagesx($source);
+    $height = imagesy($source);
+
+    $ratio = min(
+        700 / $width,
+        700 / $height,
+        1
+    );
+
+    $newWidth = (int) round($width * $ratio);
+    $newHeight = (int) round($height * $ratio);
+
+    $canvas = imagecreatetruecolor(
+        $newWidth,
+        $newHeight
+    );
+
+    imagealphablending($canvas, false);
+    imagesavealpha($canvas, true);
+
+    imagecopyresampled(
+        $canvas,
+        $source,
+        0,
+        0,
+        0,
+        0,
+        $newWidth,
+        $newHeight,
+        $width,
+        $height
+    );
+
+    if (!is_dir($uploadDir)) {
+
+        mkdir($uploadDir, 0755, true);
+
+    }
+
+    $fileName = uniqid('gallery_', true) . '.webp';
+
+    $filePath = rtrim($uploadDir, '/') . '/' . $fileName;
+
+    if (!imagewebp($canvas, $filePath, 75)) {
+
+        imagedestroy($source);
+        imagedestroy($canvas);
+
+        throw new Exception("Failed to save gallery image.");
+
+    }
+
+    imagedestroy($source);
+    imagedestroy($canvas);
+
+    return [
+
+        'image_path' => $filePath,
+
+        'image_hash' => md5_file($filePath),
+
+        'image_phash' => generateImageDHash($filePath),
+
+        'image_width' => $newWidth,
+
+        'image_height' => $newHeight,
+
+        'image_size_kb' => round(
+            filesize($filePath) / 1024,
+            2
+        ),
+
+        'image_format' => 'webp'
+
+    ];
 
 }
-}
+
 /*
 |--------------------------------------------------------------------------
 | MAKETHUB SELLER SALES ANALYTICS HANDLER
@@ -10608,20 +11203,18 @@ renderLedger();
 
                             <div class="photo-buttons">
 
-                                <!-- CHOOSE MULTIPLE PHOTOS -->
                                 <label for="galleryPhoto" class="photo-button">
                                     📁 Choose Multiple Photos
                                 </label>
 
                                 <div class="or-divider">or</div>
 
-                                <!-- TAKE PHOTOS USING CAMERA -->
                                 <label
                                     id="galleryCameraButton"
                                     class="photo-button"
                                 >
                                     📷 Take Photos
-                                </labe>
+                                </label>
 
                             </div>
 
@@ -10635,13 +11228,54 @@ renderLedger();
                             >
 
                             <p class="note">
-                                Select between 2 and 15 photos. JPG, PNG or WEBP.
+                                Select between 2 and 15 photos in total.
+                                JPG, PNG or WEBP.
                                 Maximum 10MB per photo.
                             </p>
 
-                            <p id="photoCount">0/15 photos selected</p>
+                            <p id="photoCount">
+                                <?= count($existingGalleryImages) ?>/15 photos selected
+                            </p>
 
-                            <div id="multiPhotoPreview" class="multi-photo-preview"></div>
+                            <div
+                                id="multiPhotoPreview"
+                                class="multi-photo-preview"
+                            >
+
+                                <?php foreach ($existingGalleryImages as $image): ?>
+
+                                    <div
+                                        class="multi-photo-item existing-gallery-image"
+                                        data-image-id="<?= (int)$image['image_id'] ?>"
+                                        data-image-path="<?= htmlspecialchars(
+                                            $image['image_path'],
+                                            ENT_QUOTES
+                                        ) ?>"
+                                    >
+
+                                        <img
+                                            src="<?= htmlspecialchars(
+                                                $image['image_path'],
+                                                ENT_QUOTES
+                                            ) ?>"
+                                            alt="Existing product image"
+                                        >
+
+                                        <?php if ((int)$image['is_primary'] === 1): ?>
+
+                                            <span class="primary-image-label">
+                                                Primary
+                                            </span>
+
+                                        <?php endif; ?>
+
+                                    </div>
+
+                                <?php endforeach; ?>
+
+                            </div>
+
+                            <small id="galleryValidationMessage"></small>
 
                         </div>
                       <!-- IMAGE PREVIEW ONLY IN EDIT MODE -->
@@ -11118,7 +11752,10 @@ renderLedger();
     GALLERY - MULTIPLE PHOTOS IN EDIT MODE
     ===================================================== */
 
-    const isEditMode = galleryPhoto.multiple;
+    const isEditMode = !!(
+        galleryPhoto &&
+        galleryPhoto.multiple
+    );
 
     let selectedProductPhotos = [];
 
@@ -11128,36 +11765,111 @@ renderLedger();
     const photoCount =
         document.getElementById("photoCount");
 
-    galleryPhoto.addEventListener("change", function () {
+    const galleryValidationMessage =
+        document.getElementById("galleryValidationMessage");
 
-        if (!isEditMode) {
 
-            const file = this.files[0];
+    /*
+    * Count existing database images.
+    */
+    function getExistingGalleryCount() {
 
-            if (file) {
-                useProductPhoto(file);
+        if (!multiPhotoPreview) return 0;
+
+        return multiPhotoPreview.querySelectorAll(
+            ".existing-gallery-image"
+        ).length;
+
+    }
+
+
+    /*
+    * Count existing and newly selected images.
+    */
+    function getTotalGalleryCount() {
+
+        return getExistingGalleryCount() +
+            selectedProductPhotos.length;
+
+    }
+
+
+    /*
+    * Update image counter.
+    */
+    function updateGalleryCount() {
+
+        const total = getTotalGalleryCount();
+
+        if (photoCount) {
+
+            photoCount.textContent =
+                `${total}/15 photos selected`;
+
+        }
+
+        if (galleryValidationMessage) {
+
+            if (total < 2) {
+
+                galleryValidationMessage.textContent =
+                    `Add ${2 - total} more photo(s) to make this product public.`;
+
+            } else if (total > 15) {
+
+                galleryValidationMessage.textContent =
+                    "Maximum 15 photos allowed.";
+
+            } else {
+
+                galleryValidationMessage.textContent =
+                    "Gallery requirements satisfied.";
+
             }
 
-            return;
         }
 
-        const newFiles = Array.from(this.files);
+    }
 
-        if (selectedProductPhotos.length + newFiles.length > 15) {
-            alert("You can select a maximum of 15 photos.");
-            return;
-        }
 
-        for (const file of newFiles) {
+    /*
+    * Handle file selection.
+    */
+    if (galleryPhoto) {
 
-            addGalleryPhoto(file);
+        galleryPhoto.addEventListener("change", function () {
 
-        }
+            const newFiles = Array.from(this.files);
 
-        updateMultiplePhotoInput();
-        renderMultiplePhotoPreviews();
+            const existingCount = getExistingGalleryCount();
 
-    });
+            if (
+                existingCount +
+                selectedProductPhotos.length +
+                newFiles.length > 15
+            ) {
+
+                alert("A product gallery cannot exceed 15 photos.");
+
+                this.value = "";
+
+                return;
+
+            }
+
+            for (const file of newFiles) {
+
+                addGalleryPhoto(file);
+
+            }
+
+            updateMultiplePhotoInput();
+
+            renderMultiplePhotoPreviews();
+
+        });
+
+    }
     
     /* =========================================
     SINGLE REPRESENTATION IMAGE PREVIEW
@@ -11188,43 +11900,68 @@ renderLedger();
         galleryPhoto.files = dataTransfer.files;
     }
 
-
     function renderMultiplePhotoPreviews() {
 
-        multiPhotoPreview.innerHTML = "";
+        if (!multiPhotoPreview) return;
+
+        /*
+        * Remove only newly selected previews.
+        * Existing database images remain untouched.
+        */
+        multiPhotoPreview.querySelectorAll(
+            ".new-gallery-image"
+        ).forEach(item => item.remove());
+
 
         selectedProductPhotos.forEach((file, index) => {
 
             const previewURL = URL.createObjectURL(file);
 
             const item = document.createElement("div");
-            item.className = "multi-photo-item";
+
+            item.className =
+                "multi-photo-item new-gallery-image";
+
 
             const image = document.createElement("img");
+
             image.src = previewURL;
 
+            image.alt = "New gallery image";
+
+
             const removeButton = document.createElement("div");
+
             removeButton.className = "multi-photo-remove";
-            removeButton.innerHTML = '<i class="fa-solid fa-trash"></i>';
+
+            removeButton.innerHTML =
+                '<i class="fa-solid fa-trash"></i>';
+
 
             removeButton.addEventListener("click", function () {
+
+                URL.revokeObjectURL(previewURL);
 
                 selectedProductPhotos.splice(index, 1);
 
                 updateMultiplePhotoInput();
+
                 renderMultiplePhotoPreviews();
 
             });
 
+
             item.appendChild(image);
+
             item.appendChild(removeButton);
 
             multiPhotoPreview.appendChild(item);
 
         });
 
-        photoCount.textContent =
-            selectedProductPhotos.length + "/15 photos selected";
+
+        updateGalleryCount();
+
     }
 
     /* =====================================================
@@ -11261,7 +11998,7 @@ renderLedger();
         }
 
         // Maximum 15 photos
-        if (selectedProductPhotos.length >= 15) {
+        if (getTotalGalleryCount() >= 15) {
 
             alert("You can select a maximum of 15 photos.");
 
@@ -11370,9 +12107,10 @@ renderLedger();
        CAPTURE PHOTO
        ===================================================== */
 
-    capturePhotoButton.addEventListener(
-        "click",
-        function () {
+    if (capturePhotoButton) {
+        capturePhotoButton.addEventListener(
+            "click",
+            function () {
 
             if (
                 !cameraStream ||
@@ -11506,6 +12244,7 @@ renderLedger();
 
         }
     );
+    }
 
     /* =====================================================
     USE PRODUCT REPRESENTATION PHOTO
@@ -11573,10 +12312,12 @@ renderLedger();
        CLOSE CAMERA
        ===================================================== */
 
-    closeCameraButton.addEventListener(
-        "click",
-        closeCamera
-    );
+    if (closeCameraButton) {
+        closeCameraButton.addEventListener(
+            "click",
+            closeCamera
+        );
+    }
 
 
     function closeCamera() {
@@ -11613,34 +12354,126 @@ renderLedger();
        REMOVE PHOTO
        ===================================================== */
 
-    removePhoto.addEventListener(
-        "click",
-        function () {
+    if (removePhoto) {
+        removePhoto.addEventListener("click", function () {
 
-            selectedProductPhoto =
-                null;
+            selectedProductPhoto = null;
 
-            galleryPhoto.value =
-                "";
+            if (representationPhoto) {
+                representationPhoto.value = "";
+            }
 
             if (previewURL) {
+                URL.revokeObjectURL(previewURL);
+                previewURL = null;
+            }
 
-                URL.revokeObjectURL(
-                    previewURL
+            if (photoPreviewImage) {
+                photoPreviewImage.src = "";
+            }
+
+            if (photoPreview) {
+                photoPreview.style.display = "none";
+            }
+
+        });
+    }
+
+    /* =====================================================
+    INITIALISE GALLERY COUNTER
+    ========================================================= */
+
+    updateGalleryCount();
+
+    /* =========================================================
+    PUBLIC PRODUCT SUBMISSION VALIDATION
+    ========================================================= */
+
+    const productForm = document.querySelector(
+        ".form-wrapper form"
+    );
+
+    const publicToggle =
+        document.getElementById("publicToggle");
+
+    const descriptionInput =
+        document.getElementById("description");
+
+
+    if (productForm) {
+
+        productForm.addEventListener("submit", function (event) {
+
+            const isPublic =
+                publicToggle &&
+                publicToggle.getAttribute("aria-checked") === "true";
+
+
+            /*
+            * Private products retain their existing behaviour.
+            */
+            if (!isPublic) return;
+
+
+            /* =========================================
+            DESCRIPTION VALIDATION
+            ========================================= */
+
+            const descriptionLength =
+                descriptionInput
+                    ? descriptionInput.value.trim().length
+                    : 0;
+
+            if (descriptionLength < 50) {
+
+                event.preventDefault();
+
+                alert(
+                    "A public product description must contain at least 50 characters."
                 );
 
-                previewURL = null;
+                descriptionInput?.focus();
+
+                return;
 
             }
 
-            photoPreviewImage.src =
-                "";
 
-            photoPreview.style.display =
-                "none";
+            /* =========================================
+            GALLERY VALIDATION
+            ========================================= */
 
-        }
-    );
+            const totalImages = getTotalGalleryCount();
+
+            if (totalImages < 2) {
+
+                event.preventDefault();
+
+                alert(
+                    `A public product needs at least 2 images. Currently you have ${totalImages}.`
+                );
+
+                galleryPhoto?.click();
+
+                return;
+
+            }
+
+
+            if (totalImages > 15) {
+
+                event.preventDefault();
+
+                alert("Maximum 15 product images allowed.");
+
+                return;
+
+            }
+
+        });
+
+    }
+
     /* =====================================================
        CLEANUP
        ===================================================== */
@@ -11663,26 +12496,7 @@ renderLedger();
     );
 
 })();
-const productForm = galleryPhoto.closest("form");
 
-productForm.addEventListener("submit", function (event) {
-
-    if (galleryPhoto.multiple) {
-
-        if (
-            selectedProductPhotos.length < 2 ||
-            selectedProductPhotos.length > 15
-        ) {
-            event.preventDefault();
-
-            alert("Please select at least 2 and not more than 15 photos.");
-
-            return false;
-        }
-
-    }
-
-});
 /* =====================================================
    PUBLIC / PRIVATE PRODUCT VISIBILITY CONTROL
    ===================================================== */
