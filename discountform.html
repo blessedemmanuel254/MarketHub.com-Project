@@ -1,0 +1,665 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Makethub POS - Discount</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f5f6f7;
+    padding: 20px;
+    color: #111;
+}
+
+.checkout {
+    max-width: 380px;
+    margin: auto;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 7px;
+    padding: 15px;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+.header h3 {
+    font-size: 18px;
+}
+
+.reset {
+    border: 1px solid #dce8dc;
+    background: white;
+    color: #087b25;
+    padding: 7px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.empty {
+    text-align: center;
+    color: #aaa;
+    padding: 12px 0;
+    font-size: 14px;
+}
+
+.items {
+    border-top: 1px dashed #aaa;
+    padding-top: 12px;
+    margin-top: 10px;
+}
+
+.item-row,
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    font-size: 13px;
+    color: #777;
+}
+
+.discount-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    font-size: 13px;
+    color: #777;
+}
+
+.discount-action {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.discount-btn {
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    background: #fff;
+    padding: 7px 10px;
+    font-weight: bold;
+    cursor: pointer;
+    color: #111;
+}
+
+.discount-btn:hover {
+    border-color: #088000;
+    color: #088000;
+}
+
+.remove-discount {
+    border: none;
+    background: none;
+    color: #d33;
+    cursor: pointer;
+    font-size: 11px;
+}
+
+.total-section {
+    border-top: 1px solid #ddd;
+    padding-top: 18px;
+    margin-top: 10px;
+}
+
+.total {
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+    font-size: 17px;
+    margin-bottom: 15px;
+}
+
+.payment {
+    border: 1px solid #ddd;
+    padding: 12px;
+    border-radius: 5px;
+}
+
+.payment-title {
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+.payment-options {
+    display: flex;
+    gap: 7px;
+}
+
+.payment-options label {
+    border: 1px solid #ddd;
+    padding: 8px;
+    border-radius: 5px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.record-btn {
+    width: 100%;
+    margin-top: 12px;
+    background: #080808;
+    color: white;
+    border: none;
+    padding: 13px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+/* POPUP OVERLAY */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.48);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 15px;
+    z-index: 9999;
+}
+
+.modal-overlay.active {
+    display: flex;
+}
+
+.modal {
+    background: white;
+    width: 100%;
+    max-width: 390px;
+    border-radius: 12px;
+    padding: 22px;
+    box-shadow: 0 10px 35px rgba(0,0,0,.2);
+    animation: popup .2s ease;
+}
+
+@keyframes popup {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.modal-header h3 {
+    font-size: 18px;
+}
+
+.close-btn {
+    background: none;
+    border: none;
+    font-size: 23px;
+    color: #888;
+    cursor: pointer;
+}
+
+.modal-description {
+    color: #888;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 20px;
+}
+
+.discount-info {
+    background: #f5f9f4;
+    border: 1px solid #e0ebdd;
+    padding: 12px;
+    border-radius: 7px;
+    margin-bottom: 20px;
+}
+
+.info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 9px;
+    color: #666;
+}
+
+.info-row:last-child {
+    margin-bottom: 0;
+}
+
+.info-row strong {
+    color: #111;
+}
+
+.form-label {
+    font-size: 13px;
+    font-weight: bold;
+    display: block;
+    margin-bottom: 8px;
+}
+
+.input-wrapper {
+    display: flex;
+    align-items: center;
+    border: 1px solid #ccc;
+    border-radius: 7px;
+    overflow: hidden;
+}
+
+.currency {
+    padding: 12px;
+    background: #f5f5f5;
+    border-right: 1px solid #ddd;
+    font-size: 13px;
+    color: #555;
+}
+
+.input-wrapper input {
+    width: 100%;
+    border: none;
+    outline: none;
+    padding: 12px;
+    font-size: 16px;
+}
+
+.helper {
+    font-size: 11px;
+    color: #999;
+    margin-top: 7px;
+}
+
+.error {
+    color: #d32f2f;
+    font-size: 12px;
+    margin-top: 8px;
+    display: none;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.cancel-btn,
+.apply-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 13px;
+}
+
+.cancel-btn {
+    background: white;
+    border: 1px solid #ddd;
+}
+
+.apply-btn {
+    background: #088000;
+    color: white;
+    border: 1px solid #088000;
+}
+
+.apply-btn:hover {
+    background: #066500;
+}
+
+@media(max-width: 400px) {
+    .modal {
+        padding: 18px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="checkout">
+
+    <div class="header">
+        <h3>Checkout List</h3>
+        <button class="reset" onclick="resetCheckout()">
+            ↶ Reset
+        </button>
+    </div>
+
+    <div class="empty" id="emptyMessage">
+        ▱ Click on a product to sale!...
+    </div>
+
+    <div class="items" id="items">
+        <div class="item-row">
+            <span>Sample Product × 1</span>
+            <strong>KES 1,200</strong>
+        </div>
+    </div>
+
+    <div class="summary-row">
+        <strong>Items Total</strong>
+        <strong id="itemsTotal">KES 1,200</strong>
+    </div>
+
+    <div class="summary-row">
+        <strong>Delivery Fees</strong>
+        <strong>KES 0</strong>
+    </div>
+
+    <div class="summary-row">
+        <strong>Promotions</strong>
+        <strong>KES 0</strong>
+    </div>
+
+    <div class="discount-section">
+        <strong>Discount</strong>
+
+        <div class="discount-action">
+            <strong id="discountDisplay">KES 0</strong>
+
+            <button class="discount-btn" onclick="openDiscount()">
+                Give Discount ✎
+            </button>
+
+            <button
+                class="remove-discount"
+                id="removeDiscount"
+                onclick="removeDiscount()"
+                style="display:none">
+                Remove
+            </button>
+        </div>
+    </div>
+
+    <div class="total-section">
+
+        <div class="total">
+            <span>Total</span>
+            <span id="grandTotal">KES 1,200</span>
+        </div>
+
+        <div class="payment">
+            <div class="payment-title">Paid by</div>
+
+            <div class="payment-options">
+                <label>
+                    <input type="radio" name="payment">
+                    Cash
+                </label>
+
+                <label>
+                    <input type="radio" name="payment">
+                    M-Pesa
+                </label>
+            </div>
+        </div>
+
+        <button class="record-btn">
+            Record KES <span id="recordAmount">1,200</span>
+        </button>
+
+    </div>
+</div>
+
+
+<!-- DISCOUNT POPUP -->
+
+<div class="modal-overlay" id="discountModal">
+
+    <div class="modal">
+
+        <div class="modal-header">
+            <h3>Give Discount</h3>
+
+            <button class="close-btn" onclick="closeDiscount()">
+                &times;
+            </button>
+        </div>
+
+        <p class="modal-description">
+            Enter the discount amount you want to offer this customer.
+        </p>
+
+        <div class="discount-info">
+
+            <div class="info-row">
+                <span>Items Total</span>
+                <strong id="modalSubtotal">KES 1,200</strong>
+            </div>
+
+            <div class="info-row">
+                <span>Current Discount</span>
+                <strong id="currentDiscount">KES 0</strong>
+            </div>
+
+            <div class="info-row">
+                <span>Maximum Discount</span>
+                <strong id="maximumDiscount">KES 1,200</strong>
+            </div>
+
+        </div>
+
+        <label class="form-label" for="discountInput">
+            Discount Amount
+        </label>
+
+        <div class="input-wrapper">
+            <span class="currency">KES</span>
+
+            <input
+                type="number"
+                id="discountInput"
+                placeholder="e.g. 100"
+                min="0"
+                step="0.01"
+                inputmode="decimal"
+                oninput="validateDiscount()">
+        </div>
+
+        <p class="helper">
+            Enter the amount in Kenyan Shillings (KES).
+        </p>
+
+        <p class="error" id="discountError"></p>
+
+        <div class="modal-actions">
+
+            <button class="cancel-btn" onclick="closeDiscount()">
+                Cancel
+            </button>
+
+            <button class="apply-btn" onclick="applyDiscount()">
+                Apply Discount
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+// SAMPLE CHECKOUT DATA
+// Replace these values with your actual POS cart variables.
+
+let itemsTotal = 1200;
+let discount = 0;
+
+function formatMoney(amount) {
+    return Number(amount).toLocaleString("en-KE", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+    });
+}
+
+function updateCheckout() {
+
+    const total = Math.max(0, itemsTotal - discount);
+
+    document.getElementById("itemsTotal").textContent =
+        "KES " + formatMoney(itemsTotal);
+
+    document.getElementById("discountDisplay").textContent =
+        "KES " + formatMoney(discount);
+
+    document.getElementById("grandTotal").textContent =
+        "KES " + formatMoney(total);
+
+    document.getElementById("recordAmount").textContent =
+        formatMoney(total);
+
+    document.getElementById("removeDiscount").style.display =
+        discount > 0 ? "inline" : "none";
+}
+
+
+// OPEN POPUP
+
+function openDiscount() {
+
+    document.getElementById("modalSubtotal").textContent =
+        "KES " + formatMoney(itemsTotal);
+
+    document.getElementById("currentDiscount").textContent =
+        "KES " + formatMoney(discount);
+
+    document.getElementById("maximumDiscount").textContent =
+        "KES " + formatMoney(itemsTotal);
+
+    document.getElementById("discountInput").value =
+        discount > 0 ? discount : "";
+
+    document.getElementById("discountError").style.display = "none";
+
+    document.getElementById("discountModal").classList.add("active");
+
+    setTimeout(() => {
+        document.getElementById("discountInput").focus();
+    }, 100);
+}
+
+
+// CLOSE POPUP
+
+function closeDiscount() {
+    document.getElementById("discountModal").classList.remove("active");
+}
+
+
+// VALIDATE INPUT
+
+function validateDiscount() {
+
+    const input = document.getElementById("discountInput");
+    const error = document.getElementById("discountError");
+
+    const value = Number(input.value);
+
+    error.style.display = "none";
+
+    if (input.value === "") return false;
+
+    if (!Number.isFinite(value) || value <= 0) {
+        error.textContent = "Enter a valid discount amount.";
+        error.style.display = "block";
+        return false;
+    }
+
+    if (value > itemsTotal) {
+        error.textContent =
+            "Discount cannot exceed the items total.";
+        error.style.display = "block";
+        return false;
+    }
+
+    return true;
+}
+
+
+// APPLY DISCOUNT
+
+function applyDiscount() {
+
+    const input = document.getElementById("discountInput");
+
+    if (!validateDiscount()) return;
+
+    discount = Number(input.value);
+
+    updateCheckout();
+
+    closeDiscount();
+}
+
+
+// REMOVE DISCOUNT
+
+function removeDiscount() {
+
+    discount = 0;
+
+    updateCheckout();
+}
+
+
+// RESET CHECKOUT
+
+function resetCheckout() {
+
+    discount = 0;
+
+    updateCheckout();
+}
+
+
+// CLOSE WHEN CLICKING OUTSIDE POPUP
+
+document.getElementById("discountModal").addEventListener(
+    "click",
+    function(event) {
+
+        if (event.target === this) {
+            closeDiscount();
+        }
+
+    }
+);
+
+
+// ESCAPE KEY
+
+document.addEventListener("keydown", function(event) {
+
+    if (event.key === "Escape") {
+        closeDiscount();
+    }
+
+});
+
+
+// INITIALIZE
+
+updateCheckout();
+
+</script>
+
+</body>
+</html>

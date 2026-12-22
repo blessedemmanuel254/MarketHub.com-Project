@@ -13480,3 +13480,442 @@ main#sellerMain .store-search-empty {
 .shape-btn:hover {
   opacity: 0.875;
 }
+
+
+/* =========================================================
+   MAKETHUB PRODUCT REPRESENTATION DISPLAY
+   ========================================================= */
+
+/* General visual container for color and shape */
+.product-visual {
+
+    width: 100%;
+    aspect-ratio: 1 / 1;
+
+    min-height: 130px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    overflow: hidden;
+
+    background: #f7f8f7;
+
+    position: relative;
+
+}
+
+
+/* =========================================================
+   IMAGE
+   ========================================================= */
+
+.product-visual-image {
+
+    width: 100%;
+
+    aspect-ratio: 1 / 1;
+
+    object-fit: cover;
+
+    display: block;
+
+    background: #f7f8f7;
+
+}
+
+.product-visual-fallback {
+
+    width: 100%;
+
+    aspect-ratio: 1 / 1;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    background: #f3f4f3;
+
+    color: #888;
+
+    font-size: 12px;
+
+}
+
+
+/* =========================================================
+   COLOR REPRESENTATION
+   ========================================================= */
+
+.product-visual-color {
+
+    background: #f7f8f7;
+
+}
+
+.product-color-swatch {
+
+    width: 65%;
+
+    aspect-ratio: 1 / 1;
+
+    border-radius: 50%;
+
+    display: block;
+
+    background: #ddd;
+
+    border: 1px solid rgba(0,0,0,0.08);
+
+    box-shadow:
+        0 5px 15px rgba(0,0,0,0.10),
+        inset 0 0 0 1px rgba(255,255,255,0.15);
+
+}
+
+.product-color-swatch.invalid-color {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    color: #888;
+
+}
+
+
+/* =========================================================
+   SHAPE REPRESENTATION
+   ========================================================= */
+
+.product-visual-shape {
+
+    background: #f7f8f7;
+
+}
+
+.product-shape {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    font-size: clamp(65px, 12vw, 110px);
+
+    line-height: 1;
+
+    color: #088000;
+
+}
+
+
+/* Individual shapes */
+
+.shape-circle {
+
+    font-size: clamp(85px, 15vw, 120px);
+
+}
+
+.shape-square {
+
+    font-size: clamp(85px, 15vw, 120px);
+
+}
+
+.shape-triangle {
+
+    font-size: clamp(85px, 15vw, 120px);
+
+}
+
+.shape-diamond {
+
+    font-size: clamp(85px, 15vw, 120px);
+
+}
+
+.shape-star {
+
+    font-size: clamp(85px, 15vw, 120px);
+
+}
+
+.invalid-shape {
+
+    font-size: 50px;
+
+    color: #999;
+
+}
+
+
+/* =====================================================
+   SALESBOARD PRODUCT REPRESENTATIONS
+===================================================== */
+
+/* Preserve the existing product display area */
+
+.productSalesCard {
+    position: relative;
+    overflow: hidden;
+}
+
+/* IMAGE */
+
+.sales-product-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+
+/* COMMON VISUAL CONTAINER */
+
+.sales-product-visual {
+    width: 100%;
+    height: 100%;
+    min-height: 100px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #f5f6f5;
+    overflow: hidden;
+}
+
+
+/* COLOR */
+
+.sales-color-visual {
+    background: #f5f6f5;
+}
+
+.sales-color-swatch {
+    width: 65%;
+    aspect-ratio: 1 / 1;
+
+    display: block;
+    border-radius: 50%;
+
+    border: 1px solid rgba(0,0,0,0.08);
+
+    box-shadow:
+        0 4px 12px rgba(0,0,0,0.12),
+        inset 0 0 0 1px rgba(255,255,255,0.15);
+}
+
+
+/* SHAPE */
+
+.sales-shape-visual {
+    background: #f5f6f5;
+}
+
+.sales-shape-symbol {
+    font-size: clamp(65px, 10vw, 105px);
+    line-height: 1;
+    color: #088000;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sales-shape-symbol.shape-circle,
+.sales-shape-symbol.shape-square,
+.sales-shape-symbol.shape-triangle,
+.sales-shape-symbol.shape-diamond,
+.sales-shape-symbol.shape-star {
+    font-size: clamp(65px, 10vw, 105px);
+}
+
+
+/* STOCK INDICATOR MUST STAY ABOVE VISUAL */
+
+.productSalesCard .stock {
+    position: absolute;
+    z-index: 2;
+}
+
+
+/* =========================================================
+   FLYING PRODUCT ANIMATION
+   ========================================================= */
+
+.fly-product-image {
+
+    position: fixed !important;
+
+    z-index: 99999 !important;
+
+    pointer-events: none !important;
+
+    margin: 0 !important;
+
+    overflow: hidden;
+
+    will-change:
+        left,
+        top,
+        width,
+        height,
+        opacity,
+        transform;
+
+    box-shadow:
+        0 5px 18px rgba(0,0,0,0.18);
+
+    border-radius: 8px;
+
+}
+
+/* Preserve image appearance */
+
+.fly-product-image.sales-product-image {
+
+    object-fit: cover;
+
+}
+
+/* Preserve color swatch appearance */
+
+.fly-product-image.sales-color-visual {
+
+    background: #f5f6f5;
+
+}
+
+.fly-product-image .sales-color-swatch {
+
+    border-radius: 50%;
+
+}
+
+/* Preserve shape appearance */
+
+.fly-product-image.sales-shape-visual {
+
+    background: #f5f6f5;
+
+}
+
+.fly-product-image .sales-shape-symbol {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+}
+
+
+/* =========================================
+   ORDER PRODUCT PREVIEWS
+========================================= */
+
+.order-product-images {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.order-product-preview {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    background: #f8f8f8;
+}
+
+/* IMAGE */
+
+.image-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* COLOR */
+
+.color-preview {
+    border-radius: 8px;
+}
+
+/* SHAPE */
+
+.shape-preview {
+    background: #f8f8f8;
+}
+
+.product-shape {
+    display: block;
+    width: 25px;
+    height: 25px;
+    background-color: #333;
+}
+
+.product-shape.circle {
+    border-radius: 50%;
+}
+
+.product-shape.square {
+    border-radius: 2px;
+}
+
+.product-shape.rectangle {
+    width: 30px;
+    height: 19px;
+}
+
+.product-shape.triangle {
+    width: 0;
+    height: 0;
+    background: transparent !important;
+    border-left: 13px solid transparent;
+    border-right: 13px solid transparent;
+    border-bottom: 25px solid #333;
+}
+
+.product-shape.oval {
+    width: 30px;
+    height: 20px;
+    border-radius: 50%;
+}
+
+.product-shape.diamond {
+    width: 20px;
+    height: 20px;
+    transform: rotate(45deg);
+}
+
+.product-shape.star {
+    clip-path: polygon(
+        50% 0%, 61% 35%, 98% 35%,
+        68% 57%, 79% 95%, 50% 73%,
+        21% 95%, 32% 57%, 2% 35%, 39% 35%
+    );
+}
+
+.product-shape.hexagon {
+    clip-path: polygon(
+        25% 0%, 75% 0%, 100% 50%,
+        75% 100%, 25% 100%, 0% 50%
+    );
+}

@@ -1535,7 +1535,6 @@ $stmt = $conn->prepare("
         p.product_name,
         p.category,
 
-        /* NEW HIERARCHY */
         p.custom_category_id,
         p.custom_subcategory_id,
 
@@ -1544,6 +1543,11 @@ $stmt = $conn->prepare("
         p.stock_quantity,
         p.unit,
         p.image_path,
+
+        /* PRODUCT REPRESENTATION */
+        p.representation,
+        p.product_color,
+        p.product_shape,
 
         /* CUSTOM GROUP */
         cg.name AS custom_group_name,
@@ -1555,11 +1559,9 @@ $stmt = $conn->prepare("
 
     FROM productservicesrentals p
 
-    /* ROOT CUSTOM GROUP */
     LEFT JOIN custom_categories cg
         ON p.custom_category_id = cg.custom_category_id
 
-    /* SUB GROUP */
     LEFT JOIN custom_categories sg
         ON p.custom_subcategory_id = sg.custom_category_id
 
@@ -1574,13 +1576,9 @@ $stmt->execute();
 $result = $stmt->get_result();
 
 if ($result) {
-
     while ($row = $result->fetch_assoc()) {
-
         $products[] = $row;
-
     }
-
 }
 
 $stmt->close();
@@ -2974,6 +2972,8 @@ $fileSizeKB = round(filesize($filePath)/1024);
 imagedestroy($canvas);
 imagedestroy($source);
 
+} // CLOSE IMAGE REPRESENTATION BLOCK HERE
+
 
 /*
 =========================================================
@@ -3275,9 +3275,6 @@ if (empty($error)) {
     }
 
 }
-
-}
-
 }
 
 // ---------- EDIT PRODUCT ----------
@@ -7442,6 +7439,39 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
                                             'UTF-8'
                                         )
                                         : 'Images/Makethub Logo.png';
+                                /* =====================================================
+                                PRODUCT REPRESENTATION
+                                ===================================================== */
+
+                                $representation = strtolower(
+                                    trim($product['representation'] ?? 'image')
+                                );
+
+                                $productColor = trim(
+                                    $product['product_color'] ?? ''
+                                );
+
+                                $productShape = strtolower(
+                                    trim($product['product_shape'] ?? '')
+                                );
+
+                                // Validate HEX color
+                                if (!preg_match('/^#[0-9A-Fa-f]{6}$/', $productColor)) {
+                                    $productColor = '#cccccc';
+                                }
+
+                                // Allowed shapes
+                                $allowedShapes = [
+                                    'circle',
+                                    'square',
+                                    'triangle',
+                                    'diamond',
+                                    'star'
+                                ];
+
+                                if (!in_array($productShape, $allowedShapes, true)) {
+                                    $productShape = 'circle';
+                                }
 
 
                                 $salesProductCustomCategoryId =
@@ -7508,21 +7538,77 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
                                 >
 
 
-                                    <div class="productSalesCard">
+                                <div class="productSalesCard">
+
+                                    <?php if ($representation === 'image'): ?>
+
+                                        <!-- IMAGE REPRESENTATION -->
 
                                         <img
+                                            class="sales-product-image"
                                             src="<?= $imagePath ?>"
+                                            alt="<?= $salesProductName ?>"
+                                            loading="lazy"
+                                        >
+
+                                    <?php elseif ($representation === 'color'): ?>
+
+                                        <!-- COLOR REPRESENTATION -->
+
+                                        <div class="sales-product-visual sales-color-visual">
+
+                                            <span
+                                                class="sales-color-swatch"
+                                                style="background-color: <?= htmlspecialchars($productColor, ENT_QUOTES, 'UTF-8') ?>;"
+                                                title="<?= htmlspecialchars($productColor, ENT_QUOTES, 'UTF-8') ?>"
+                                            ></span>
+
+                                        </div>
+
+                                    <?php elseif ($representation === 'shape'): ?>
+
+                                        <!-- SHAPE REPRESENTATION -->
+
+                                        <?php
+
+                                        $shapeSymbols = [
+                                            'circle'   => '●',
+                                            'square'   => '■',
+                                            'triangle' => '▲',
+                                            'diamond'  => '◆',
+                                            'star'     => '★'
+                                        ];
+
+                                        ?>
+
+                                        <div class="sales-product-visual sales-shape-visual">
+
+                                            <span class="sales-shape-symbol shape-<?= $productShape ?>">
+                                                <?= $shapeSymbols[$productShape] ?>
+                                            </span>
+
+                                        </div>
+
+                                    <?php else: ?>
+
+                                        <!-- FALLBACK REPRESENTATION -->
+
+                                        <img
+                                            class="sales-product-image"
+                                            src="Images/Makethub Logo.png"
                                             alt="<?= $salesProductName ?>"
                                         >
 
+                                    <?php endif; ?>
 
-                                        <strong
-                                            class="stock <?= $stockClass ?>"
-                                        >
-                                            <?= $displayStock ?>
-                                        </strong>
 
-                                    </div>
+                                    <!-- EXISTING STOCK INDICATOR -->
+
+                                    <strong class="stock <?= $stockClass ?>">
+                                        <?= $displayStock ?>
+                                    </strong>
+
+                                </div>
 
                                     <span class="product-price">
                                         KES&nbsp;<?= number_format($price, 2) ?>
@@ -10562,7 +10648,7 @@ renderLedger();
                                         type="hidden"
                                         name="product_shape"
                                         id="productShape"
-                                        value=""
+                                        value="circle"
                                     >
                                     <div type="button" class="shape-btn active" data-shape="circle" aria-label="circle">●</div>
                                     <div type="button" class="shape-btn" data-shape="square" aria-label="square">■</div>
@@ -17667,26 +17753,164 @@ function flyProductToSubGroup(
         card.className =
             "card";
 
+        /* =========================================================
+        PRODUCT REPRESENTATION
+        Supports IMAGE, COLOR and SHAPE
+        ========================================================= */
 
-        /* =================================================
-        IMAGE
-        ================================================= */
+        const representation = String(
+            product.representation || "image"
+        ).trim().toLowerCase();
 
-        const image =
-            document.createElement("img");
+        let productVisual;
 
-        image.src =
-            product.image_path || "";
 
-        image.loading =
-            "lazy";
+        /* =========================================================
+        IMAGE REPRESENTATION
+        ========================================================= */
 
-        image.decoding =
-            "async";
+        if (representation === "image") {
 
-        image.alt =
-            product.product_name || "Product";
+            productVisual = document.createElement("img");
 
+            productVisual.src = product.image_path || "";
+
+            productVisual.loading = "lazy";
+
+            productVisual.decoding = "async";
+
+            productVisual.alt = product.product_name || "Product";
+
+            productVisual.className = "product-visual-image";
+
+            // Fallback if image is missing or cannot load.
+            productVisual.onerror = function () {
+
+                const fallback = document.createElement("div");
+
+                fallback.className = "product-visual-fallback";
+
+                fallback.textContent = "Image unavailable";
+
+                this.replaceWith(fallback);
+
+            };
+
+        }
+
+
+        /* =========================================================
+        COLOR REPRESENTATION
+        ========================================================= */
+
+        else if (representation === "color") {
+
+            productVisual = document.createElement("div");
+
+            productVisual.className = "product-visual product-visual-color";
+
+            const colorSwatch = document.createElement("span");
+
+            colorSwatch.className = "product-color-swatch";
+
+            const selectedColor = String(
+                product.product_color || ""
+            ).trim();
+
+            // Accept only valid six-digit hexadecimal colors.
+            if (/^#[0-9A-F]{6}$/i.test(selectedColor)) {
+
+                colorSwatch.style.backgroundColor = selectedColor;
+
+                colorSwatch.setAttribute(
+                    "aria-label",
+                    "Product color " + selectedColor
+                );
+
+            } else {
+
+                colorSwatch.classList.add("invalid-color");
+
+                colorSwatch.textContent = "?";
+
+            }
+
+            productVisual.appendChild(colorSwatch);
+
+        }
+
+
+        /* =========================================================
+        SHAPE REPRESENTATION
+        ========================================================= */
+
+        else if (representation === "shape") {
+
+            productVisual = document.createElement("div");
+
+            productVisual.className = "product-visual product-visual-shape";
+
+            const shapeElement = document.createElement("span");
+
+            const selectedShape = String(
+                product.product_shape || ""
+            ).trim().toLowerCase();
+
+            const allowedShapes = [
+                "circle",
+                "square",
+                "triangle",
+                "diamond",
+                "star"
+            ];
+
+            if (allowedShapes.includes(selectedShape)) {
+
+                shapeElement.className =
+                    "product-shape shape-" + selectedShape;
+
+                const shapeSymbols = {
+                    circle: "●",
+                    square: "■",
+                    triangle: "▲",
+                    diamond: "◆",
+                    star: "★"
+                };
+
+                shapeElement.textContent =
+                    shapeSymbols[selectedShape];
+
+                shapeElement.setAttribute(
+                    "aria-label",
+                    selectedShape + " product shape"
+                );
+
+            } else {
+
+                shapeElement.className = "invalid-shape";
+
+                shapeElement.textContent = "?";
+
+            }
+
+            productVisual.appendChild(shapeElement);
+
+        }
+
+
+        /* =========================================================
+        UNKNOWN REPRESENTATION FALLBACK
+        ========================================================= */
+
+        else {
+
+            productVisual = document.createElement("div");
+
+            productVisual.className = "product-visual-fallback";
+
+            productVisual.textContent = "No product preview";
+
+        }
 
         /* =================================================
         BODY
@@ -17947,8 +18171,7 @@ function flyProductToSubGroup(
         /* =================================================
         ASSEMBLE PRODUCT CARD
         ================================================= */
-
-        card.appendChild(image);
+        card.appendChild(productVisual);
         card.appendChild(body);
         card.appendChild(actions);
 

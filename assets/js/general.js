@@ -2531,229 +2531,248 @@ function getCheckoutProductName(item) {
   );
 }
 
-
 /* =========================================================
-  FLY IMAGE TO CHECKOUT
-  DESKTOP  → PRODUCT NAME
-  MOBILE   → SALES COUNTER
-  ========================================================= */
+   FLY PRODUCT TO CHECKOUT
 
-function flyProductToCheckout(imageElement, productId) {
+   IMAGE  → Flies as image
+   COLOR  → Flies as color swatch
+   SHAPE  → Flies as geometric shape
 
-  if (!imageElement) {
-      return;
-  }
+   DESKTOP → PRODUCT NAME
+   MOBILE  → SALES COUNTER
+   ========================================================= */
 
-  /*
-    * On small screens the destination is
-    * the sales counter.
-    */
-  const isMobile =
-      window.matchMedia("(max-width: 625px)").matches;
+function flyProductToCheckout(productElement, productId) {
 
+    if (!productElement) return;
 
-  let targetElement = null;
 
+    /* =====================================================
+       DETERMINE DESTINATION
+       ===================================================== */
 
-  /* =====================================================
-      MOBILE
-      ===================================================== */
+    const isMobile =
+        window.matchMedia("(max-width: 625px)").matches;
 
-  if (isMobile) {
+    let targetElement = null;
 
-      targetElement =
-          document.querySelector(".salesCounter");
 
-  }
+    if (isMobile) {
 
+        targetElement =
+            document.querySelector(".salesCounter");
 
-  /* =====================================================
-      DESKTOP
-      ===================================================== */
+    } else {
 
-  else {
+        const checkoutItems =
+            document.getElementById("checkoutItems");
 
-      const checkoutItems =
-          document.getElementById("checkoutItems");
+        if (!checkoutItems) return;
 
-      if (!checkoutItems) {
-          return;
-      }
+        const targetRow =
+            checkoutItems.querySelector(
+                `.checkout-item[data-product-id="${productId}"]`
+            );
 
+        if (!targetRow) return;
 
-      const targetRow =
-          checkoutItems.querySelector(
-              `.checkout-item[data-product-id="${productId}"]`
-          );
+        targetElement =
+            targetRow.querySelector(".checkout-item-name");
 
-      if (!targetRow) {
-          return;
-      }
+    }
 
 
-      targetElement =
-          targetRow.querySelector(
-              ".checkout-item-name"
-          );
+    if (!targetElement) return;
 
-      if (!targetElement) {
-          return;
-      }
 
-  }
+    /* =====================================================
+       GET PRODUCT VISUAL
 
+       Supports all three representations.
+       ===================================================== */
 
-  if (!targetElement) {
-      return;
-  }
+    let visualElement = null;
 
+    if (
+        productElement.classList.contains("cardContainer")
+    ) {
 
-  /* =====================================================
-      GET START POSITION
-      ===================================================== */
+        visualElement =
+            productElement.querySelector(
+                ".productSalesCard img, " +
+                ".productSalesCard .sales-product-visual"
+            );
 
-  const startRect =
-      imageElement.getBoundingClientRect();
+    } else {
 
+        visualElement = productElement;
 
-  const targetRect =
-      targetElement.getBoundingClientRect();
+    }
 
 
-  /* =====================================================
-      CLONE PRODUCT IMAGE
-      ===================================================== */
+    if (!visualElement) return;
 
-  const flyingImage =
-      imageElement.cloneNode(true);
 
+    /* =====================================================
+       GET START POSITION
+       ===================================================== */
 
-  flyingImage.classList.add(
-      "fly-product-image"
-  );
+    const startRect =
+        visualElement.getBoundingClientRect();
 
+    const targetRect =
+        targetElement.getBoundingClientRect();
 
-  flyingImage.style.position =
-      "fixed";
 
-  flyingImage.style.left =
-      startRect.left + "px";
+    if (
+        startRect.width === 0 ||
+        startRect.height === 0
+    ) return;
 
-  flyingImage.style.top =
-      startRect.top + "px";
 
-  flyingImage.style.width =
-      startRect.width + "px";
+    /* =====================================================
+       CLONE PRODUCT VISUAL
+       ===================================================== */
 
-  flyingImage.style.height =
-      startRect.height + "px";
+    const flyingProduct =
+        visualElement.cloneNode(true);
 
-  flyingImage.style.opacity =
-      "1";
+    flyingProduct.classList.add(
+        "fly-product-image"
+    );
 
-  flyingImage.style.transform =
-      "scale(1)";
 
-  flyingImage.style.zIndex =
-      "99999";
+    /* Remove stock indicator if one exists */
 
+    flyingProduct.querySelectorAll(
+        ".stock"
+    ).forEach(element => element.remove());
 
-  document.body.appendChild(
-      flyingImage
-  );
 
+    /* =====================================================
+       POSITION FLYING ELEMENT
+       ===================================================== */
 
-  /*
-    * Force browser to register
-    * starting position.
-    */
+    Object.assign(flyingProduct.style, {
 
-  flyingImage.offsetWidth;
+        position: "fixed",
 
+        left: startRect.left + "px",
 
-  /* =====================================================
-      TARGET POSITION
-      ===================================================== */
+        top: startRect.top + "px",
 
-  let targetX;
-  let targetY;
+        width: startRect.width + "px",
 
+        height: startRect.height + "px",
 
-  if (isMobile) {
+        margin: "0",
 
-      /*
-        * Fly directly to the center
-        * of the sales counter icon.
-        */
+        opacity: "1",
 
-      targetX =
-          targetRect.left +
-          (targetRect.width / 2) -
-          15;
+        transform: "scale(1)",
 
-      targetY =
-          targetRect.top +
-          (targetRect.height / 2) -
-          15;
+        zIndex: "99999",
 
-  } else {
+        pointerEvents: "none",
 
-      /*
-        * Existing desktop behaviour:
-        * target the product name.
-        */
+        transition:
+            "left 0.65s cubic-bezier(.2,.8,.3,1), " +
+            "top 0.65s cubic-bezier(.2,.8,.3,1), " +
+            "width 0.65s ease, " +
+            "height 0.65s ease, " +
+            "opacity 0.65s ease, " +
+            "transform 0.65s ease"
 
-      targetX =
-          targetRect.left +
-          (targetRect.width / 2) -
-          15;
+    });
 
-      targetY =
-          targetRect.top +
-          (targetRect.height / 2) -
-          15;
 
-  }
+    /* Preserve visual proportions */
 
+    if (flyingProduct.tagName === "IMG") {
 
-  /* =====================================================
-      ANIMATE
-      ===================================================== */
+        flyingProduct.style.objectFit = "cover";
 
-  requestAnimationFrame(() => {
+    }
 
-      flyingImage.style.left =
-          targetX + "px";
 
-      flyingImage.style.top =
-          targetY + "px";
+    document.body.appendChild(flyingProduct);
 
-      flyingImage.style.width =
-          "30px";
 
-      flyingImage.style.height =
-          "30px";
+    /* Force browser to register initial position */
 
-      flyingImage.style.opacity =
-          "0.15";
+    flyingProduct.offsetWidth;
 
-      flyingImage.style.transform =
-          "scale(0.25)";
 
-  });
+    /* =====================================================
+       CALCULATE DESTINATION
+       ===================================================== */
 
+    const targetX =
+        targetRect.left +
+        targetRect.width / 2 -
+        15;
 
-  flyingImage.addEventListener(
-      "transitionend",
-      () => {
+    const targetY =
+        targetRect.top +
+        targetRect.height / 2 -
+        15;
 
-          flyingImage.remove();
 
-      },
-      {
-          once: true
-      }
-  );
+    /* =====================================================
+       ANIMATE
+       ===================================================== */
+
+    requestAnimationFrame(() => {
+
+        Object.assign(flyingProduct.style, {
+
+            left: targetX + "px",
+
+            top: targetY + "px",
+
+            width: "30px",
+
+            height: "30px",
+
+            opacity: "0.15",
+
+            transform: "scale(0.25)"
+
+        });
+
+    });
+
+
+    /* =====================================================
+       CLEAN UP
+       ===================================================== */
+
+    flyingProduct.addEventListener(
+        "transitionend",
+        function(event) {
+
+            if (event.propertyName === "transform") {
+
+                flyingProduct.remove();
+
+            }
+
+        },
+        { once: true }
+    );
+
+
+    /* Fallback cleanup */
+
+    setTimeout(() => {
+
+        if (flyingProduct.isConnected) {
+
+            flyingProduct.remove();
+
+        }
+
+    }, 900);
 
 }
 
@@ -4141,24 +4160,17 @@ document.addEventListener(
                 */
                 updateProductStockUI(card);
 
-
                 /*
                 * Fly immediately.
                 */
 
-                if (image) {
-
-                  requestAnimationFrame(
-                    () => {
-
-                      flyProductToCheckout(
-                        image,
-                        card.dataset.productId
-                      );
-
-                    }
-                  );
-
+                if (card) {
+                    requestAnimationFrame(() => {
+                        flyProductToCheckout(
+                            card,
+                            card.dataset.productId
+                        );
+                    });
                 }
 
 
@@ -4561,24 +4573,19 @@ document.addEventListener(
                   );
 
               updateProductStockUI(card);
+
+
             /*
-             * Fly after checkout has been
-             * updated.
-             */
+            * Fly after checkout has been updated.
+            */
 
-            if (image) {
-
-              requestAnimationFrame(
-                () => {
-
-                  flyProductToCheckout(
-                    image,
-                    card.dataset.productId
-                  );
-
-                }
-              );
-
+            if (card) {
+                requestAnimationFrame(() => {
+                    flyProductToCheckout(
+                        card,
+                        card.dataset.productId
+                    );
+                });
             }
 
 
