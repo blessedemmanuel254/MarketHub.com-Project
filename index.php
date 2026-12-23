@@ -1,3 +1,129 @@
+<?php
+
+session_start();
+require_once 'connection.php';
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+ob_start();
+
+$databaseProducts = [];
+
+// Fetch public products from the database.
+$sql = "
+    SELECT
+        product_id,
+        user_id,
+        product_name,
+        description,
+        category,
+        original_price,
+        selling_price,
+        stock_quantity,
+        image_path
+    FROM productservicesrentals
+    WHERE is_public = 1
+    ORDER BY product_id DESC
+";
+
+$result = $conn->query($sql);
+
+if ($result) {
+    while ($row = $result->fetch_assoc()) {
+
+        $productId = (int)$row['product_id'];
+
+        $databaseProducts[$productId] = [
+            'id'            => $productId,
+            'sellerId'      => (int)$row['user_id'],
+            'title'         => $row['product_name'],
+            'description'   => $row['description'] ?? '',
+            'category'      => $row['category'] ?? 'General',
+            'price'         => (float)$row['selling_price'],
+            'old'           => !empty($row['original_price'])
+                                ? (float)$row['original_price']
+                                : null,
+            'stockQuantity' => (int)($row['stock_quantity'] ?? 0),
+            'image'         => $row['image_path'] ?? '',
+            'gallery'       => []
+        ];
+    }
+}
+
+// Fetch gallery images for all the public products.
+if (!empty($databaseProducts)) {
+
+    $productIds = array_keys($databaseProducts);
+
+    $placeholders = implode(',', array_fill(0, count($productIds), '?'));
+
+    $gallerySql = "
+        SELECT product_id, image_path
+        FROM product_images
+        WHERE product_id IN ($placeholders)
+        ORDER BY is_primary DESC, display_order ASC, image_id ASC
+    ";
+
+    $galleryStmt = $conn->prepare($gallerySql);
+
+    if ($galleryStmt) {
+
+        $types = str_repeat('i', count($productIds));
+
+        $galleryStmt->bind_param($types, ...$productIds);
+
+        $galleryStmt->execute();
+
+        $galleryResult = $galleryStmt->get_result();
+
+        while ($image = $galleryResult->fetch_assoc()) {
+
+            $productId = (int)$image['product_id'];
+            $imagePath = $image['image_path'];
+
+            if (
+                isset($databaseProducts[$productId]) &&
+                !empty($imagePath)
+            ) {
+                $databaseProducts[$productId]['gallery'][] = $imagePath;
+            }
+        }
+
+        $galleryStmt->close();
+    }
+}
+
+// Make sure the main product image is included in the gallery.
+foreach ($databaseProducts as &$product) {
+
+    if (!empty($product['image'])) {
+
+        if (!in_array($product['image'], $product['gallery'], true)) {
+            array_unshift($product['gallery'], $product['image']);
+        }
+
+    } elseif (!empty($product['gallery'])) {
+
+        $product['image'] = $product['gallery'][0];
+
+    }
+}
+unset($product);
+
+// Convert database products into JavaScript-readable JSON.
+$databaseProductsJson = json_encode(
+    array_values($databaseProducts),
+    JSON_HEX_TAG |
+    JSON_HEX_APOS |
+    JSON_HEX_QUOT |
+    JSON_HEX_AMP |
+    JSON_UNESCAPED_SLASHES
+);
+
+if ($databaseProductsJson === false) {
+    $databaseProductsJson = '[]';
+}
+?>
 
 <!DOCTYPE html>
 <html lang="en">
@@ -578,7 +704,7 @@
    MAKETHUB FRONTEND DATA
    Replace these sample listings with database/API data later.
 ========================================================= */
-
+const databaseProducts = <?= $databaseProductsJson ?>;
 const marketplace = {
 
     products: {
@@ -621,280 +747,11 @@ const marketplace = {
             }
         ],
 
-        listings: [
-            {
-                title: "Premium Wireless Bluetooth Headphones",
-                price: 2499,
-                old: 3999,
-                category: "Electronics",
-                delivery: "Local",
-                image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Modern Women's Handbag",
-                price: 1499,
-                old: 2500,
-                category: "Fashion",
-                delivery: "Local",
-                image: "https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Smart Watch Series",
-                price: 2199,
-                old: 3500,
-                category: "Electronics",
-                delivery: "Local",
-                image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Casual Men's Sneakers",
-                price: 2800,
-                old: 4200,
-                category: "Shoes",
-                delivery: "Local",
-                image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Elegant Home Decor",
-                price: 1800,
-                old: 2400,
-                category: "Home & Kitchen",
-                delivery: "Local",
-                image: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Travel Backpack",
-                price: 1250,
-                old: 2000,
-                category: "Accessories",
-                delivery: "Local",
-                image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Skincare Essentials",
-                price: 999,
-                old: 1500,
-                category: "Beauty",
-                delivery: "Local",
-                image: "https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Wireless Earbuds",
-                price: 1599,
-                old: 2500,
-                category: "Electronics",
-                delivery: "Local",
-                image: "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Kitchen Storage Set",
-                price: 1400,
-                old: 2100,
-                category: "Home & Kitchen",
-                delivery: "Local",
-                image: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "3-Tier High Quality Carbon Steel Dish Rack – Durable, Rust-Resistant, Large Capacity Kitchen Organizer With Drain Board – Ideal For Plates, Cups & Utensils – Space-Saving Design",
-                price: 2999,
-                old: 4500,
-                category: "Accessories",
-                delivery: "Local",
-                image: "https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=600&q=80"
-            }
-        ]
+        // PRODUCTS NOW COME FROM MYSQL
+        listings: databaseProducts
     },
 
-    services: {
-
-        title: "Discover Services",
-
-        searchPlaceholder: "Find professionals, services...",
-
-        categories: [
-            "All", "Beauty", "Repairs", "Cleaning",
-            "Photography", "Design", "Education",
-            "Transport", "Events", "Technology"
-        ],
-
-        quickLinks: [
-            ["💇", "Beauty"],
-            ["🔧", "Repairs"],
-            ["📸", "Photography"],
-            ["🧹", "Cleaning"],
-            ["💻", "Technology"]
-        ],
-
-        promo: {
-            label: "FIND THE RIGHT PROFESSIONAL",
-            title: "Services made<br>simple.",
-            text: "Connect with skilled professionals near you.",
-            image: "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1400&q=85"
-        },
-
-        banners: [
-            {
-                title: "Hire a Professional",
-                text: "Reliable services near you.",
-                image: "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=800&q=80"
-            },
-            {
-                title: "Grow Your Business",
-                text: "Showcase your skills on Makethub.",
-                image: "https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=800&q=80"
-            }
-        ],
-
-        listings: [
-            {
-                title: "Professional Photography",
-                price: 3500,
-                category: "Photography",
-                description: "Events, portraits and product photography.",
-                image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Graphic Design Services",
-                price: 500,
-                category: "Design",
-                description: "Posters, branding and social media designs.",
-                image: "https://images.unsplash.com/photo-1626785774573-4b799315345d?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Home Cleaning",
-                price: 1500,
-                category: "Cleaning",
-                description: "Professional home and office cleaning.",
-                image: "https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Salon & Beauty Services",
-                price: 800,
-                category: "Beauty",
-                description: "Beauty, hair styling and grooming.",
-                image: "https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Computer Repair",
-                price: 1000,
-                category: "Technology",
-                description: "Computer maintenance and troubleshooting.",
-                image: "https://images.unsplash.com/photo-1581092921461-eab62e97a780?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Plumbing Services",
-                price: 1200,
-                category: "Repairs",
-                description: "Installation and plumbing repairs.",
-                image: "https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Private Tutoring",
-                price: 500,
-                category: "Education",
-                description: "Professional tutoring for students.",
-                image: "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Event Decoration",
-                price: 5000,
-                category: "Events",
-                description: "Decor for celebrations and events.",
-                image: "https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=600&q=80"
-            }
-        ]
-    },
-
-    realestate: {
-
-        title: "Discover Properties",
-
-        searchPlaceholder: "Search houses, land, apartments...",
-
-        categories: [
-            "All", "Rentals", "Houses", "Apartments",
-            "Land", "Commercial", "Bedsitters", "Short Stay"
-        ],
-
-        quickLinks: [
-            ["🏠", "Houses"],
-            ["🏢", "Apartments"],
-            ["🌍", "Land"],
-            ["🔑", "Rentals"],
-            ["🏬", "Commercial"]
-        ],
-
-        promo: {
-            label: "FIND YOUR PLACE",
-            title: "Your next home<br>starts here.",
-            text: "Explore property listings from across Kenya.",
-            image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1400&q=85"
-        },
-
-        banners: [
-            {
-                title: "Find Your Dream Home",
-                text: "Explore properties for sale.",
-                image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=800&q=80"
-            },
-            {
-                title: "Property for Rent",
-                text: "Discover available spaces.",
-                image: "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=800&q=80"
-            }
-        ],
-
-        listings: [
-            {
-                title: "Modern 2 Bedroom Apartment",
-                price: 35000,
-                category: "Apartments",
-                location: "Kilifi",
-                features: "2 Bedrooms · 2 Baths · Parking",
-                image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Beautiful Family Home",
-                price: 65000,
-                category: "Houses",
-                location: "Mombasa",
-                features: "3 Bedrooms · 2 Baths · Garden",
-                image: "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Prime Residential Plot",
-                price: 1200000,
-                category: "Land",
-                location: "Kilifi County",
-                features: "50 × 100 · Ready Title · Road Access",
-                image: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Furnished Airbnb Apartment",
-                price: 4500,
-                category: "Short Stay",
-                location: "Nyali, Mombasa",
-                features: "1 Bedroom · WiFi · Pool",
-                image: "https://images.unsplash.com/photo-1613490493576-7tmfmy1b212?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Affordable Bedsitter",
-                price: 8000,
-                category: "Bedsitters",
-                location: "Mtwapa",
-                features: "Single Room · Water · Security",
-                image: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=600&q=80"
-            },
-            {
-                title: "Commercial Shop Space",
-                price: 20000,
-                category: "Commercial",
-                location: "Kilifi Town",
-                features: "Roadside · High Foot Traffic",
-                image: "https://images.unsplash.com/photo-1604719312566-8912e9c8a213?auto=format&fit=crop&w=600&q=80"
-            }
-        ]
-    }
+    // Keep your existing services and realestate sections here.
 };
 
 /* =========================================================
@@ -1043,15 +900,18 @@ function renderListings() {
         return categoryMatch && searchMatch;
     });
 
-    if (!filtered.length) {
+    if (filtered.length === 0) {
 
-        document.getElementById("listingGrid").innerHTML = `
-            <div class="empty">
-                <div>🔎</div>
-                <h3>No listings found</h3>
-                <p>Try another search or category.</p>
-            </div>
-        `;
+        if (currentTab === "products") {
+            renderProducts([]);
+        } else {
+            $("listingGrid").innerHTML = `
+                <div class="empty-state">
+                    <h3>No listings found</h3>
+                    <p>Try another search or category.</p>
+                </div>
+            `;
+        }
 
         return;
     }
@@ -1073,52 +933,82 @@ function renderListings() {
    PRODUCT CARDS
 ========================================================= */
 
+function renderProducts(items) {
 
-function renderProducts(items){
+    // No public products available
+    if (!items || items.length === 0) {
 
- $("listingGrid").innerHTML=items.map(item=>{
+        $("listingGrid").innerHTML = `
+            <div class="empty-product-card">
 
-  const discount=item.old
-      ?Math.round((1-item.price/item.old)*100):0;
+                <div class="empty-product-icon">
+                    <i class="fa-solid fa-store"></i>
+                </div>
 
-  const index=marketplace.products.listings.indexOf(item);
+                <h3>No Products Available Yet</h3>
 
-  return `
+                <p>
+                    Our marketplace is getting ready.
+                    Check back soon to discover products
+                    from our sellers.
+                </p>
 
-   <div class="product-card"
-        onclick="openProductView(${index})">
+                <span class="empty-product-label">
+                    Products coming soon
+                </span>
 
-    <div class="product-image">
+            </div>
+        `;
 
-     <img src="${item.image}" alt="${item.title}">
+        return;
+    }
 
-    </div>
+    $("listingGrid").innerHTML = items.map(item => {
 
-    <div class="product-info">
+        const index = marketplace.products.listings.indexOf(item);
 
-     <div class="product-title">${item.title}</div>
+        const description = item.description && item.description.trim()
+            ? item.description.trim()
+            : "No product description available.";
 
-     <div class="product-price">
+        return `
+            <div class="product-card"
+                 onclick="openProductView(${index})">
 
-      ${money(item.price)}
+                <div class="product-image">
+                    <img src="${item.image || ''}"
+                         alt="${item.title || 'Product'}">
+                </div>
 
-      ${item.old?`<span class="old-price">${money(item.old)}</span>`:""}
+                <div class="product-info">
 
-     </div>
+                    <div class="product-title">
+                        ${description}
+                    </div>
 
-    <div class="delivery">
-        ${item.delivery || "Available"} . <span>Sokoni ward</span>
-    </div>
+                    <div class="product-price">
+                        ${money(item.price)}
 
-    </div>
+                        ${item.old
+                            ? `<span class="old-price">${money(item.old)}</span>`
+                            : ""}
+                    </div>
 
-   </div>
+                    <div class="delivery">
+                        ${item.stockQuantity > 0
+                            ? "In Stock"
+                            : "Availability subject to confirmation"}
+                    </div>
 
-  `;
+                </div>
 
- }).join("");
+            </div>
+        `;
+
+    }).join("");
 
 }
+
 /* =========================================================
    SERVICE CARDS
 ========================================================= */
@@ -1658,82 +1548,51 @@ let viewQuantity = 1;
  from your PHP/database product records.
 */
 
-const productDetails = {
+function getProductDetails(item) {
 
-    "Premium Wireless Bluetooth Headphones": {
+    return {
 
-        seller: "Tech Haven Electronics",
+        seller: "Makethub Seller",
 
-        images: [
-            "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1000&q=90",
-            "https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=1000&q=90",
-            "https://images.unsplash.com/photo-1484704849700-f032a568e944?auto=format&fit=crop&w=1000&q=90"
-        ],
+        images: item.gallery && item.gallery.length
+            ? item.gallery
+            : (item.image ? [item.image] : []),
 
         videos: [],
 
-        colors: [
-            {name:"Black",value:"#171717"},
-            {name:"White",value:"#f5f5f5"},
-            {name:"Blue",value:"#315caa"}
-        ],
+        colors: [],
 
         sizes: [],
 
-        variations: [
-            {
-                name:"Connectivity",
-                values:["Bluetooth","Wired"]
-            }
-        ],
+        variations: [],
 
-        description:
-            "Enjoy your music with these premium wireless headphones. Designed for comfortable everyday listening.",
-
-        specifications: {
-            "Product type":"Wireless Headphones",
-            "Connectivity":"Bluetooth",
-            "Usage":"Music and calls",
-            "Category":"Electronics",
-            "Availability":"Contact seller for confirmation"
-        }
-    }
-
-};
-
-function getProductDetails(item) {
-
-    return productDetails[item.title] || {
-
-        seller:"Makethub Seller",
-
-        images:item.gallery || [item.image],
-
-        videos:item.videos || [],
-
-        colors:item.colors || [],
-
-        sizes:item.sizes || [],
-
-        variations:item.variations || [],
-
-        description:item.description ||
+        description: item.description ||
             "Contact the seller for additional product information.",
 
-        specifications:item.specifications || {
-            "Product":item.title,
-            "Category":item.category || "General",
-            "Availability":"Contact seller for confirmation"
+        specifications: {
+
+            "Product": item.title,
+
+            "Category": item.category || "General",
+
+            "Selling Price": money(item.price),
+
+            "Availability": item.stockQuantity > 0
+                ? item.stockQuantity + " available"
+                : "Currently out of stock"
+
         }
 
     };
+
 }
+
 
 /* OPEN PRODUCT VIEW */
 
 function openProductView(index) {
 
-    const item = marketplace.products.listings[index];
+    const item = databaseProducts[index];
 
     if (!item) return;
 
@@ -1755,7 +1614,8 @@ function openProductView(index) {
 
     document.body.style.overflow = "hidden";
 
-    $("viewProductTitle").textContent = item.title;
+    $("viewProductTitle").textContent =
+    item.description || item.title;
 
     $("viewProductPrice").textContent = money(item.price);
 

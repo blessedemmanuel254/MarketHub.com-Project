@@ -2827,7 +2827,7 @@ if (empty($error)) {
 [$width,$height] = $imgInfo;
 
 if ($width < 400 || $height < 400) {
-  $error = "Image too small. Minimum size is 400 × 400 px.";
+  $error = "Image too small. Minimum size is 400 × 400 pixels.";
 }
 
 }
@@ -3636,13 +3636,16 @@ $imgPhash=$currentPhash;
 
 $galleryUploads = [];
 
-$existingGalleryPaths = [];
+/* =========================================
+   FETCH EXISTING GALLERY IMAGES AND HASHES
+========================================= */
 
-/*
- * Fetch all existing gallery image paths.
- */
+$existingGalleryPaths = [];
+$existingGalleryHashes = [];
+$existingGalleryPhashes = [];
+
 $stmt = $conn->prepare("
-    SELECT image_path
+    SELECT image_path, image_hash, image_phash
     FROM product_images
     WHERE product_id = ?
 ");
@@ -3656,22 +3659,42 @@ while ($image = $result->fetch_assoc()) {
 
     $existingGalleryPaths[] = $image['image_path'];
 
+    if (!empty($image['image_hash'])) {
+        $existingGalleryHashes[] = $image['image_hash'];
+    }
+
+    if (!empty($image['image_phash'])) {
+        $existingGalleryPhashes[] = $image['image_phash'];
+    }
 }
 
 $stmt->close();
 
 
-/*
- * Include the original primary image if it
- * has not yet been registered in product_images.
- */
-if (
-    !empty($currentImage) &&
-    !in_array($currentImage, $existingGalleryPaths, true)
-) {
+/* =========================================
+   INCLUDE PRIMARY PRODUCT IMAGE
+========================================= */
 
-    $existingGalleryPaths[] = $currentImage;
+if (!empty($currentImage)) {
 
+    if (!in_array(
+        $currentImage,
+        $existingGalleryPaths,
+        true
+    )) {
+
+        $existingGalleryPaths[] = $currentImage;
+
+    }
+
+    // Include primary image hash in duplicate checking.
+    if (!empty($currentHash)) {
+        $existingGalleryHashes[] = $currentHash;
+    }
+
+    if (!empty($currentPhash)) {
+        $existingGalleryPhashes[] = $currentPhash;
+    }
 }
 
 
@@ -3731,10 +3754,7 @@ if (
 ) {
 
     $error =
-        "A public product must have at least 2 images. "
-        . "Your product currently has "
-        . count($existingGalleryPaths)
-        . " existing image(s).";
+        "A public product must have at least 2 images!";
 
 }
 
@@ -3802,7 +3822,7 @@ if(empty($error)){
 [$width,$height]=$imgInfo;
 
 if ($width < 400 || $height < 400) {
-  $error = "Image too small. Minimum size is 400 × 400 px.";
+  $error = "Image too small. Minimum size is 400 × 400 pixels.";
 }
 
 }
@@ -4471,16 +4491,104 @@ if (empty($error)) {
             /*
              * Process and insert additional gallery images.
              */
-
             foreach ($galleryUploads as $upload) {
+
+                /* =========================================
+                PROCESS NEW GALLERY IMAGE
+                ========================================= */
 
                 $imageData = processGalleryImage(
                     $upload['tmp_name'],
                     'uploads/products/'
                 );
 
-                $savedGalleryFiles[] =
-                    $imageData['image_path'];
+                $newImagePath = $imageData['image_path'];
+
+                /*
+                * Track the file immediately so it can be
+                * deleted if the transaction fails.
+                */
+                $savedGalleryFiles[] = $newImagePath;
+
+
+                /* =========================================
+                EXACT DUPLICATE CHECK
+                ========================================= */
+
+                $newHash = $imageData['image_hash'] ?? '';
+
+                if (!empty($newHash)) {
+
+                    foreach ($existingGalleryHashes as $existingHash) {
+
+                        if (
+                            !empty($existingHash) &&
+                            hash_equals(
+                                (string) $existingHash,
+                                (string) $newHash
+                            )
+                        ) {
+
+                            throw new Exception(
+                                "This image has already been added to this product gallery. Please choose a different image."
+                            );
+
+                        }
+
+                    }
+
+                }
+
+
+                /* =========================================
+                VISUAL DUPLICATE CHECK
+                ========================================= */
+
+                $newPhash = $imageData['image_phash'] ?? '';
+
+                if (!empty($newPhash)) {
+
+                    foreach ($existingGalleryPhashes as $existingPhash) {
+
+                        if (empty($existingPhash)) {
+                            continue;
+                        }
+
+                        $distance = levenshtein(
+                            (string) $newPhash,
+                            (string) $existingPhash
+                        );
+
+                        if ($distance <= 5) {
+
+                            throw new Exception(
+                                "This image is visually similar to an image already in the product gallery. Please choose a different image."
+                            );
+
+                        }
+
+                    }
+
+                }
+
+
+                /* =========================================
+                REGISTER HASHES FOR NEXT UPLOAD
+                Prevent duplicates among new uploads too.
+                ========================================= */
+
+                if (!empty($newHash)) {
+                    $existingGalleryHashes[] = $newHash;
+                }
+
+                if (!empty($newPhash)) {
+                    $existingGalleryPhashes[] = $newPhash;
+                }
+
+
+                /* =========================================
+                SAVE IMAGE TO DATABASE
+                ========================================= */
 
                 $maxOrder++;
 
@@ -4522,7 +4630,7 @@ if (empty($error)) {
                 if (!$stmt->execute()) {
 
                     throw new Exception(
-                        "Failed to save gallery image."
+                        "Failed to save gallery image: " . $stmt->error
                     );
 
                 }
@@ -4532,7 +4640,6 @@ if (empty($error)) {
             }
 
         }
-
 
         /* =========================================
            COMMIT
@@ -4613,7 +4720,7 @@ function processGalleryImage($tmpFile, $uploadDir) {
     if ($info[0] < 400 || $info[1] < 400) {
 
         throw new Exception(
-            "Gallery images must be at least 400 × 400 pixels."
+            "Image too small. Minimum size is 400 × 400 pixels."
         );
 
     }
@@ -11227,12 +11334,6 @@ renderLedger();
                                 hidden
                             >
 
-                            <p class="note">
-                                Select between 2 and 15 photos in total.
-                                JPG, PNG or WEBP.
-                                Maximum 10MB per photo.
-                            </p>
-
                             <p id="photoCount">
                                 <?= count($existingGalleryImages) ?>/15 photos selected
                             </p>
@@ -11278,8 +11379,9 @@ renderLedger();
                             <small id="galleryValidationMessage"></small>
 
                         </div>
-                      <!-- IMAGE PREVIEW ONLY IN EDIT MODE -->
-                        <div class="inp-box">
+                        <!-- CURRENT PRODUCT IMAGE: PRIVATE MODE ONLY -->
+                        <div class="inp-box" id="currentImageField">
+
                             <label>Product Image</label>
 
                             <?php if (!empty($currentImagePath) && file_exists($currentImagePath)): ?>
@@ -11292,6 +11394,7 @@ renderLedger();
                                     <p>Current Image</p>
                                 </div>
                             <?php endif; ?>
+
                         </div>
 
                         <div class="inp-box rep" id="representationField">
@@ -12414,62 +12517,6 @@ renderLedger();
             */
             if (!isPublic) return;
 
-
-            /* =========================================
-            DESCRIPTION VALIDATION
-            ========================================= */
-
-            const descriptionLength =
-                descriptionInput
-                    ? descriptionInput.value.trim().length
-                    : 0;
-
-            if (descriptionLength < 50) {
-
-                event.preventDefault();
-
-                alert(
-                    "A public product description must contain at least 50 characters."
-                );
-
-                descriptionInput?.focus();
-
-                return;
-
-            }
-
-
-            /* =========================================
-            GALLERY VALIDATION
-            ========================================= */
-
-            const totalImages = getTotalGalleryCount();
-
-            if (totalImages < 2) {
-
-                event.preventDefault();
-
-                alert(
-                    `A public product needs at least 2 images. Currently you have ${totalImages}.`
-                );
-
-                galleryPhoto?.click();
-
-                return;
-
-            }
-
-
-            if (totalImages > 15) {
-
-                event.preventDefault();
-
-                alert("Maximum 15 product images allowed.");
-
-                return;
-
-            }
-
         });
 
     }
@@ -12517,6 +12564,9 @@ const buyingPriceInput = document.getElementById("buyingPrice");
 
 const galleryField = document.getElementById("publicGalleryField");
 
+const currentImageField =
+    document.getElementById("currentImageField");
+
 const representationField = document.getElementById("representationField");
 
 
@@ -12560,6 +12610,11 @@ function updatePublicMode() {
     // Multiple photos: public only
     if (galleryField) {
         galleryField.hidden = !isPublic;
+    }
+
+    // Current product image: private only
+    if (currentImageField) {
+        currentImageField.hidden = isPublic;
     }
 
     // Image, colour and shape representation: private only
