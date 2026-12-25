@@ -8,49 +8,93 @@ error_reporting(E_ALL);
 ob_start();
 
 $databaseProducts = [];
+$databaseSellers = [];
 
-// Fetch public products from the database.
+/* =========================================================
+   FETCH PUBLIC PRODUCTS WITH THEIR SELLER INFORMATION
+========================================================= */
+
 $sql = "
     SELECT
-        product_id,
-        user_id,
-        product_name,
-        description,
-        category,
-        original_price,
-        selling_price,
-        stock_quantity,
-        image_path
-    FROM productservicesrentals
-    WHERE is_public = 1
-    ORDER BY product_id DESC
+        p.product_id,
+        p.user_id,
+        p.product_name,
+        p.description,
+        p.category,
+        p.original_price,
+        p.selling_price,
+        p.stock_quantity,
+        p.unit,
+        p.image_path,
+
+        u.business_name AS seller_business_name,
+        u.profile_image AS seller_profile_image
+
+    FROM productservicesrentals p
+
+    INNER JOIN users u
+        ON u.user_id = p.user_id
+
+    WHERE p.is_public = 1
+
+    ORDER BY p.product_id DESC
 ";
 
 $result = $conn->query($sql);
 
 if ($result) {
+
     while ($row = $result->fetch_assoc()) {
 
         $productId = (int)$row['product_id'];
 
+        $sellerName = trim($row['seller_business_name'] ?? '');
+
+        if ($sellerName === '') {
+            $sellerName = 'Marketplace Seller';
+        }
+
         $databaseProducts[$productId] = [
+
             'id'            => $productId,
+
             'sellerId'      => (int)$row['user_id'],
+
+            'sellerName'    => $sellerName,
+
+            'sellerBusinessName' => $row['seller_business_name'] ?? '',
+
+            'sellerProfileImage' => $row['seller_profile_image'] ?? '',
+
             'title'         => $row['product_name'],
+
             'description'   => $row['description'] ?? '',
+
             'category'      => $row['category'] ?? 'General',
+
             'price'         => (float)$row['selling_price'],
+
             'old'           => !empty($row['original_price'])
                                 ? (float)$row['original_price']
                                 : null,
-            'stockQuantity' => (int)($row['stock_quantity'] ?? 0),
+
+            'stockQuantity' => (float)($row['stock_quantity'] ?? 0),
+
+            'unit' => $row['unit'] ?? '',
+
             'image'         => $row['image_path'] ?? '',
+
             'gallery'       => []
+
         ];
     }
 }
 
-// Fetch gallery images for all the public products.
+
+/* =========================================================
+   FETCH GALLERY IMAGES FOR PUBLIC PRODUCTS
+========================================================= */
+
 if (!empty($databaseProducts)) {
 
     $productIds = array_keys($databaseProducts);
@@ -59,8 +103,11 @@ if (!empty($databaseProducts)) {
 
     $gallerySql = "
         SELECT product_id, image_path
+
         FROM product_images
+
         WHERE product_id IN ($placeholders)
+
         ORDER BY is_primary DESC, display_order ASC, image_id ASC
     ";
 
@@ -79,13 +126,16 @@ if (!empty($databaseProducts)) {
         while ($image = $galleryResult->fetch_assoc()) {
 
             $productId = (int)$image['product_id'];
+
             $imagePath = $image['image_path'];
 
             if (
                 isset($databaseProducts[$productId]) &&
                 !empty($imagePath)
             ) {
+
                 $databaseProducts[$productId]['gallery'][] = $imagePath;
+
             }
         }
 
@@ -93,13 +143,19 @@ if (!empty($databaseProducts)) {
     }
 }
 
-// Make sure the main product image is included in the gallery.
+
+/* =========================================================
+   MAKE SURE MAIN PRODUCT IMAGE IS INCLUDED
+========================================================= */
+
 foreach ($databaseProducts as &$product) {
 
     if (!empty($product['image'])) {
 
         if (!in_array($product['image'], $product['gallery'], true)) {
+
             array_unshift($product['gallery'], $product['image']);
+
         }
 
     } elseif (!empty($product['gallery'])) {
@@ -108,22 +164,138 @@ foreach ($databaseProducts as &$product) {
 
     }
 }
+
 unset($product);
 
-// Convert database products into JavaScript-readable JSON.
-$databaseProductsJson = json_encode(
-    array_values($databaseProducts),
+
+/* =========================================================
+   FETCH FEATURED SELLERS FROM DATABASE
+
+   following_count:
+   Accounts the seller follows.
+
+   followers_count:
+   Accounts following the seller.
+========================================================= */
+
+$sellersSql = "
+
+    SELECT
+
+        u.user_id,
+
+        u.business_name,
+
+        u.profile_image,
+
+        u.address,
+
+        u.business_type,
+
+        u.business_model,
+
+        (
+            SELECT COUNT(*)
+
+            FROM user_followers uf
+
+            WHERE uf.follower_id = u.user_id
+
+        ) AS following_count,
+
+        (
+            SELECT COUNT(*)
+
+            FROM user_followers uf
+
+            WHERE uf.followed_id = u.user_id
+
+        ) AS followers_count
+
+    FROM users u
+
+    WHERE EXISTS (
+
+        SELECT 1
+
+        FROM productservicesrentals p
+
+        WHERE p.user_id = u.user_id
+
+        AND p.is_public = 1
+
+    )
+
+    ORDER BY u.user_id DESC
+
+";
+
+$sellersResult = $conn->query($sellersSql);
+
+if ($sellersResult) {
+
+    while ($row = $sellersResult->fetch_assoc()) {
+
+        $shopName = trim($row['business_name'] ?? '');
+
+        if ($shopName === '') {
+            $shopName = 'Marketplace Seller';
+        }
+
+        $databaseSellers[] = [
+
+            'id' => (int)$row['user_id'],
+
+            'name' => $shopName,
+
+            'profileImage' => $row['profile_image'] ?? '',
+
+            'location' => $row['address'] ?? '',
+
+            'businessType' => $row['business_type'] ?? '',
+
+            'businessModel' => $row['business_model'] ?? '',
+
+            'followingCount' => (int)$row['following_count'],
+
+            'followersCount' => (int)$row['followers_count']
+
+        ];
+    }
+}
+
+
+/* =========================================================
+   CONVERT DATABASE DATA TO JAVASCRIPT JSON
+========================================================= */
+
+$jsonFlags =
     JSON_HEX_TAG |
     JSON_HEX_APOS |
     JSON_HEX_QUOT |
     JSON_HEX_AMP |
-    JSON_UNESCAPED_SLASHES
+    JSON_UNESCAPED_SLASHES;
+
+$databaseProductsJson = json_encode(
+    array_values($databaseProducts),
+    $jsonFlags
+);
+
+$databaseSellersJson = json_encode(
+    $databaseSellers,
+    $jsonFlags
 );
 
 if ($databaseProductsJson === false) {
     $databaseProductsJson = '[]';
 }
+
+if ($databaseSellersJson === false) {
+    $databaseSellersJson = '[]';
+}
+
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">
@@ -492,25 +664,77 @@ if ($databaseProductsJson === false) {
                 <div id="productVariants"></div>
 
                 <!-- QUANTITY -->
+                 
                 <div class="view-option-section">
 
                     <div class="view-option-title">Quantity</div>
 
-                    <div class="quantity-control">
+                    <div class="quantity-calc" id="quantityCalc">
 
-                        <button onclick="changeViewQuantity(-1)">−</button>
+                        <div class="adjust-buttons">
 
-                        <input type="number"
-                               id="viewQuantity"
-                               value="1"
-                               min="1"
-                               max="99">
+                            <!-- WHOLE NUMBER DECREMENT -->
+                            <button
+                                type="button"
+                                class="adjust-btn minus whole-btn"
+                                data-value="-1">
+                                -1
+                            </button>
 
-                        <button onclick="changeViewQuantity(1)">+</button>
+                            <!-- FRACTION DECREMENT -->
+                            <button
+                                type="button"
+                                class="adjust-btn minus fraction-btn"
+                                data-value="-0.5">
+                                -½
+                            </button>
+
+                            <button
+                                type="button"
+                                class="adjust-btn minus fraction-btn"
+                                data-value="-0.25">
+                                -¼
+                            </button>
+
+                            <!-- QUANTITY INPUT -->
+                            <input
+                                type="text"
+                                id="viewQuantity"
+                                value="1"
+                                inputmode="decimal"
+                                autocomplete="off"
+                                spellcheck="false"
+                                aria-label="Product quantity">
+
+                            <!-- FRACTION INCREMENT -->
+                            <button
+                                type="button"
+                                class="adjust-btn plus fraction-btn"
+                                data-value="0.25">
+                                +¼
+                            </button>
+
+                            <button
+                                type="button"
+                                class="adjust-btn plus fraction-btn"
+                                data-value="0.5">
+                                +½
+                            </button>
+
+                            <!-- WHOLE NUMBER INCREMENT -->
+                            <button
+                                type="button"
+                                class="adjust-btn plus whole-btn"
+                                data-value="1">
+                                +1
+                            </button>
+
+                        </div>
 
                     </div>
 
                 </div>
+
 
                 <!-- TOTAL -->
                 <div class="view-total">
@@ -533,9 +757,12 @@ if ($databaseProductsJson === false) {
                 </div>
 
                 <!-- SELLER INFORMATION -->
+
                 <div class="product-seller-card">
 
-                    <div class="seller-avatar">M</div>
+                    <div class="seller-avatar" id="viewSellerAvatar">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
 
                     <div class="seller-description">
 
@@ -545,11 +772,12 @@ if ($databaseProductsJson === false) {
 
                     </div>
 
-                    <button onclick="showToast('Seller profile coming soon')">
+                    <button onclick="visitCurrentSeller()">
                         Visit Store →
                     </button>
 
                 </div>
+
 
             </div>
 
@@ -705,6 +933,8 @@ if ($databaseProductsJson === false) {
    Replace these sample listings with database/API data later.
 ========================================================= */
 const databaseProducts = <?= $databaseProductsJson ?>;
+
+const databaseSellers = <?= $databaseSellersJson ?>;
 const marketplace = {
 
     products: {
@@ -768,6 +998,214 @@ let searchHistory=JSON.parse(localStorage.getItem("makethubSearchHistory")||"[]"
 const data = () => marketplace[currentTab];
 const $=id=>document.getElementById(id);
 const money=value=>"KSh "+Number(value).toLocaleString();
+
+
+/* =========================================================
+   PRODUCT STOCK DISPLAY
+   MIXED FRACTIONS + DATABASE UNIT FORMATTING
+========================================================= */
+
+/*
+   Converts decimal quantities into mixed fractions.
+
+   Examples:
+   1.25  → 1¼
+   1.50  → 1½
+   1.75  → 1¾
+   2.25  → 2¼
+   0.50  → ½
+
+   Fractions without a suitable Unicode character
+   are displayed using conventional numerator/denominator.
+*/
+
+function formatMixedFraction(value) {
+
+    const quantity = Number(value);
+
+    if (!Number.isFinite(quantity)) return "0";
+
+    // Database stock_quantity supports 2 decimal places.
+    const totalHundredths = Math.round(quantity * 100);
+
+    if (totalHundredths <= 0) return "0";
+
+    const whole = Math.floor(totalHundredths / 100);
+    const remainder = totalHundredths % 100;
+
+    // Whole number: no fraction needed.
+    if (remainder === 0) {
+        return whole.toLocaleString();
+    }
+
+    // Common Unicode fraction characters.
+    const fractionSymbols = {
+        "1/2": "½",
+        "1/3": "⅓",
+        "2/3": "⅔",
+        "1/4": "¼",
+        "3/4": "¾",
+        "1/5": "⅕",
+        "2/5": "⅖",
+        "3/5": "⅗",
+        "4/5": "⅘",
+        "1/6": "⅙",
+        "5/6": "⅚",
+        "1/8": "⅛",
+        "3/8": "⅜",
+        "5/8": "⅝",
+        "7/8": "⅞"
+    };
+
+    /*
+       Find the closest common fraction.
+       Denominators up to 16 are considered.
+    */
+
+    let bestNumerator = remainder;
+    let bestDenominator = 100;
+    let smallestDifference = Infinity;
+
+    for (let denominator = 2; denominator <= 16; denominator++) {
+
+        const numerator = Math.round(
+            (remainder / 100) * denominator
+        );
+
+        if (numerator <= 0 || numerator >= denominator) {
+            continue;
+        }
+
+        const difference = Math.abs(
+            remainder / 100 - numerator / denominator
+        );
+
+        if (difference < smallestDifference) {
+
+            smallestDifference = difference;
+            bestNumerator = numerator;
+            bestDenominator = denominator;
+
+        }
+    }
+
+    let fraction;
+
+    // Use a Unicode fraction when the approximation is sufficiently close.
+    if (smallestDifference <= 0.0051) {
+
+        const key = `${bestNumerator}/${bestDenominator}`;
+
+        fraction = fractionSymbols[key] ||
+            `${bestNumerator}/${bestDenominator}`;
+
+    } else {
+
+        // Otherwise preserve the exact hundredths.
+        let numerator = remainder;
+        let denominator = 100;
+
+        function gcd(a, b) {
+            return b === 0 ? a : gcd(b, a % b);
+        }
+
+        const divisor = gcd(numerator, denominator);
+
+        numerator /= divisor;
+        denominator /= divisor;
+
+        fraction = `${numerator}/${denominator}`;
+
+    }
+
+    return whole > 0
+        ? `${whole.toLocaleString()}${fraction}`
+        : fraction;
+}
+
+
+/*
+   Formats units according to the actual database ENUM.
+*/
+
+function formatStockUnit(unit, quantity) {
+
+    const normalizedUnit = String(unit || "").trim().toLowerCase();
+
+    if (!normalizedUnit || normalizedUnit === "each") {
+        return "";
+    }
+
+    // Square metres must remain exactly as stored.
+    if (normalizedUnit === "m²") {
+        return unit;
+    }
+
+    // Singular and plural forms for the database ENUM.
+    const pluralUnits = {
+
+        "kg": "Kgs",
+        "liter": "Liters",
+        "meter": "Meters",
+        "inch": "Inches",
+        "gram": "Grams",
+        "dozen": "Dozens",
+        "set": "Sets",
+        "plate": "Plates",
+        "cup": "Cups",
+        "gallon": "Gallons",
+        "roll": "Rolls",
+        "tone": "Tones"
+
+    };
+
+    if (quantity === 1) {
+        return unit;
+    }
+
+    return pluralUnits[normalizedUnit] || unit;
+}
+
+
+/*
+   Complete stock display:
+   - Mixed fractions
+   - Correct database units
+   - Availability colours
+   - Out-of-stock handling
+*/
+
+function getStockDisplay(item) {
+
+    const quantity = Number(item.stockQuantity ?? 0);
+
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+
+        return {
+            text: "Out of stock",
+            color: "#ff3b3b"
+        };
+
+    }
+
+    const formattedQuantity = formatMixedFraction(quantity);
+
+    const displayUnit = formatStockUnit(
+        item.unit,
+        quantity
+    );
+
+    return {
+
+        text: formattedQuantity +
+            (displayUnit ? " " + displayUnit : "") +
+            " available",
+
+        color: quantity > 5 ? "#088000" : "#ffb803"
+
+    };
+
+}
 
 /* =========================================================
    RENDER PAGE
@@ -890,12 +1328,10 @@ function renderListings() {
             item.title.toLowerCase().includes(currentCategory.toLowerCase());
 
         const searchMatch =
-            item.title.toLowerCase().includes(searchQuery) ||
-            item.category.toLowerCase().includes(searchQuery) ||
-            (item.location &&
-             item.location.toLowerCase().includes(searchQuery)) ||
-            (item.description &&
-             item.description.toLowerCase().includes(searchQuery));
+            String(item.title || "").toLowerCase().includes(searchQuery) ||
+            String(item.category || "").toLowerCase().includes(searchQuery) ||
+            String(item.location || "").toLowerCase().includes(searchQuery) ||
+            String(item.description || "").toLowerCase().includes(searchQuery);
 
         return categoryMatch && searchMatch;
     });
@@ -954,7 +1390,7 @@ function renderProducts(items) {
                 </p>
 
                 <span class="empty-product-label">
-                    Products coming soon
+                    More products coming soon...
                 </span>
 
             </div>
@@ -1094,19 +1530,64 @@ function renderProperties(items) {
 }
 
 
-/* Shop profile data. Add your actual seller/shop records here. */
-const shops=[
- {name:"Super Fashions",location:"Sokoni Ward, Kilifi",rating:4.8,reviews:1135,cover:"https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=700&q=80",logo:"https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=150&q=80",keywords:"electronics phones laptops gadgets"},
- {name:"Kwa Cheif Electronics",location:"Malindi Town, Kilifi",rating:4.8,reviews:1135,cover:"https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=700&q=80",logo:"https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=150&q=80",keywords:"fashion clothing boutique"},
- {name:"Muthoni Shop",location:"Kilifi North, Kilifi",rating:4.8,reviews:1135,cover:"https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=700&q=80",logo:"https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=150&q=80",keywords:"crafts gifts handmade decor"},
- {name:"Opulence Outlet",location:"Pwani University area, Kilifi",rating:4.8,reviews:1135,cover:"https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=700&q=80",logo:"https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=150&q=80",keywords:"beauty groceries lifestyle outlet"},
- {name:"Coastal Home Store",location:"Kilifi, Kenya",rating:4.7,reviews:284,cover:"https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=700&q=80",logo:"https://images.unsplash.com/photo-1616486029423-aaa4789e8c9a?auto=format&fit=crop&w=150&q=80",keywords:"home furniture kitchen decor"},
- {name:"Urban Steps",location:"Mombasa, Kenya",rating:4.6,reviews:192,cover:"https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=700&q=80",logo:"https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=150&q=80",keywords:"shoes sneakers footwear"}
-];
+/* =========================================================
+   FEATURED SHOPS
+   SELLERS ARE FETCHED FROM DATABASE
+========================================================= */
+
+const shops = databaseSellers.map(seller => ({
+
+    id: Number(seller.id),
+
+    name: seller.name,
+
+    location: seller.location || "Location not provided",
+
+    profileImage: seller.profileImage || "",
+
+    followingCount: Number(seller.followingCount || 0),
+
+    followersCount: Number(seller.followersCount || 0),
+
+    keywords: [
+        seller.businessType,
+        seller.businessModel
+    ].filter(Boolean).join(" "),
+
+    // Keep the existing sample cover-image concept.
+    cover: "",
+
+    // Ratings and reviews remain demonstration values.
+    rating: Number((4.5 + Math.random() * 0.5).toFixed(1)),
+
+    reviews: Math.floor(Math.random() * 1100) + 100
+
+}));
+
+
+/* =========================================================
+   FEATURED SHOPS RENDERING
+========================================================= */
+
+function escapeHtml(value) {
+
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+
+    })[char]);
+
+}
+
 
 function renderShops() {
 
     const shopGrid = document.getElementById("shopGrid");
+
     const shopsHeading = document.getElementById("shopsHeading");
 
     if (!shopGrid || !shopsHeading) return;
@@ -1116,88 +1597,163 @@ function renderShops() {
     const filtered = shops.filter(shop => {
 
         const haystack = [
+
             shop.name,
             shop.location,
             shop.keywords
+
         ].join(" ").toLowerCase();
 
         return !q || haystack.includes(q);
+
     });
 
     shopsHeading.textContent = q
+
         ? `Shops matching "${searchQuery}"`
+
         : "Featured Shops";
+
 
     if (!filtered.length) {
 
         shopGrid.innerHTML = `
+
             <div class="shop-empty">
+
                 <div style="font-size:35px;">🔎</div>
+
                 <h3>No shops found</h3>
+
                 <p>Try another shop name or keyword.</p>
+
             </div>
+
         `;
 
         return;
     }
 
-    shopGrid.innerHTML = filtered.map(shop => `
 
-        <article class="shop-card"
-            onclick="openShop('${shop.name.replace(/'/g, "\\'")}')">
+    shopGrid.innerHTML = filtered.map(shop => {
 
-            <div class="shop-cover-wrap">
+        const profileImage = shop.profileImage
+            ? `
+                <img
+                    src="${escapeHtml(shop.profileImage)}"
+                    alt="${escapeHtml(shop.name)} profile"
+                >
+            `
+            : `
+                <i class="fa-solid fa-user"></i>
+            `;
 
-                <img class="shop-cover"
-                    src="${shop.cover}"
-                    alt="${shop.name} cover">
 
-                <img class="shop-logo"
-                    src="${shop.logo}"
-                    alt="${shop.name} logo">
+        return `
 
-            </div>
+            <article class="shop-card"
+                onclick="openShop(${Number(shop.id)})">
 
-            <div class="shop-details">
+                <div class="shop-cover-wrap">
 
-                <div class="shop-name" title="${shop.name}">
-                    ${shop.name}
-                </div>
+                    <!-- Plain shop background; no external cover image -->
+                    <div class="shop-cover"></div>
 
-                <div class="shop-location">
-                    ${shop.location}
-                </div>
+                    <!-- Seller profile avatar -->
+                    <div class="shop-logo">
 
-                <div class="shop-folwn">
-                    <span>12</span> following
-                </div>
+                        ${profileImage}
 
-                <div class="shop-folwrs">
-                    <span>43</span> followers
-                </div>
-
-                <div class="shop-rating">
-                    <span class="shop-stars">★★★★★</span>
-                    <strong>${shop.rating.toFixed(1)}</strong>
-                    <span class="shop-rating-count">
-                        (${Number(shop.reviews).toLocaleString()})
-                    </span>
-                </div>
-
-                <div class="shop-view">
-
-                    Visit Store →
+                    </div>
 
                 </div>
 
-            </div>
 
-        </article>
+                <div class="shop-details">
 
-    `).join("");
+                    <div class="shop-name"
+                        title="${escapeHtml(shop.name)}">
+
+                        ${escapeHtml(shop.name)}
+
+                    </div>
+
+
+                    <div class="shop-location">
+
+                        ${escapeHtml(shop.location)}
+
+                    </div>
+
+
+                    <div class="shop-folwn">
+
+                        <span>
+                            ${shop.followingCount.toLocaleString()}
+                        </span>
+
+                        following
+
+                    </div>
+
+
+                    <div class="shop-folwrs">
+
+                        <span>
+                            ${shop.followersCount.toLocaleString()}
+                        </span>
+
+                        followers
+
+                    </div>
+
+
+                    <div class="shop-rating">
+
+                        <span class="shop-stars">★★★★★</span>
+
+                        <strong>${shop.rating.toFixed(1)}</strong>
+
+                        <span class="shop-rating-count">
+
+                            (${Number(shop.reviews).toLocaleString()})
+
+                        </span>
+
+                    </div>
+
+
+                    <div class="shop-view">
+
+                        Visit Store →
+
+                    </div>
+
+                </div>
+
+            </article>
+
+        `;
+
+    }).join("");
+
 }
+
+
+/* =========================================================
+   VISIT SELLER STORE
+========================================================= */
+
+function openShop(sellerId) {
+
+    if (!sellerId) return;
+
+    window.location.href =
+        "marketDisplay.php?seller=" + encodeURIComponent(sellerId);
+
+}
+
 function showAllShops(){searchQuery="";$("searchInput").value="";$("clearSearch").style.display="none";renderShops();$("shopsSection").scrollIntoView({behavior:"smooth"})}
-function openShop(name){showToast(name+" store selected");}
 
 /* =========================================================
    SEARCH
@@ -1552,7 +2108,9 @@ function getProductDetails(item) {
 
     return {
 
-        seller: "Makethub Seller",
+        seller: item.sellerName || "Marketplace Seller",
+
+        sellerProfileImage: item.sellerProfileImage || "",
 
         images: item.gallery && item.gallery.length
             ? item.gallery
@@ -1577,9 +2135,7 @@ function getProductDetails(item) {
 
             "Selling Price": money(item.price),
 
-            "Availability": item.stockQuantity > 0
-                ? item.stockQuantity + " available"
-                : "Currently out of stock"
+            "Availability": getStockDisplay(item).text
 
         }
 
@@ -1587,6 +2143,47 @@ function getProductDetails(item) {
 
 }
 
+/* =========================================================
+   PRODUCT VIEW BROWSER / PHONE BACK NAVIGATION
+========================================================= */
+
+let productViewHistoryActive = false;
+
+/*
+   Register a temporary history entry when the product
+   view opens. This allows Back to close the product view.
+*/
+
+function registerProductViewHistory() {
+
+    if (productViewHistoryActive) return;
+
+    history.pushState(
+        { makethubProductView: true },
+        '',
+        location.href
+    );
+
+    productViewHistoryActive = true;
+}
+
+
+/*
+   Detect browser Back and Android phone Back navigation.
+*/
+
+window.addEventListener('popstate', function () {
+
+    // Product view is open: close it instead of leaving.
+    if ($("productView").classList.contains("active")) {
+
+        productViewHistoryActive = false;
+
+        closeProductView();
+
+    }
+
+});
 
 /* OPEN PRODUCT VIEW */
 
@@ -1595,6 +2192,8 @@ function openProductView(index) {
     const item = databaseProducts[index];
 
     if (!item) return;
+    // Register Back navigation for the product view
+    registerProductViewHistory();
 
     activeProduct = item;
 
@@ -1608,7 +2207,11 @@ function openProductView(index) {
 
     viewQuantity = 1;
 
-    $("viewQuantity").value = 1;
+    // Detect whether this product is Each or Measurement.
+    setQuantityMode(item);
+
+    // Display the initial quantity.
+    renderViewQuantity();
 
     $("productView").classList.add("active");
 
@@ -1619,22 +2222,80 @@ function openProductView(index) {
 
     $("viewProductPrice").textContent = money(item.price);
 
+    const hasOriginalPrice =
+        item.old !== null &&
+        item.old !== undefined &&
+        item.old !== "" &&
+        Number(item.old) > Number(item.price);
+
     $("viewOldPrice").textContent =
-        item.old ? money(item.old) : "";
+        hasOriginalPrice ? money(item.old) : "";
 
     $("viewDiscount").textContent =
-        item.old
-        ? Math.round((1-item.price/item.old)*100)+"% OFF"
-        : "";
+        hasOriginalPrice
+            ? Math.round((1 - Number(item.price) / Number(item.old)) * 100) + "% OFF"
+            : "";
 
-    $("viewSellerName").textContent = details.seller;
+    /* Hide the original price and discount when unavailable */
+    $("viewOldPrice").style.display =
+        hasOriginalPrice ? "" : "none";
 
-    $("viewStockText").textContent =
-        item.stockQuantity !== undefined
-        ? item.stockQuantity > 0
-            ? item.stockQuantity+" available"
-            : "Currently out of stock"
-        : "Confirm availability with seller";
+    $("viewDiscount").style.display =
+        hasOriginalPrice ? "" : "none";
+
+    /* =========================================
+    ACTUAL SELLER INFORMATION
+    ========================================= */
+
+    const sellerName = details.seller || "Marketplace Seller";
+
+    $("viewSellerName").textContent = sellerName;
+
+    const sellerAvatar = $("viewSellerAvatar");
+
+    const sellerImage = details.sellerProfileImage || "";
+
+    if (sellerImage.trim() !== "") {
+
+        sellerAvatar.innerHTML = `
+            <img
+                src="${escapeHtml(sellerImage)}"
+                alt="${escapeHtml(sellerName)} profile picture"
+                onerror="
+                    this.parentElement.innerHTML =
+                    '<i class=&quot;fa-solid fa-user&quot;></i>';
+                "
+            >
+        `;
+
+    } else {
+
+        sellerAvatar.innerHTML = `
+            <i class="fa-solid fa-user"></i>
+        `;
+
+    }
+
+    /* =========================================
+    PRODUCT STOCK AND AVAILABILITY
+    ========================================= */
+
+    const stockDisplay = getStockDisplay(item);
+
+    const stockText = $("viewStockText");
+
+    stockText.textContent = stockDisplay.text;
+
+    stockText.style.color = stockDisplay.color;
+
+    // Update the stock indicator colour
+    const stockIndicator = document.querySelector(".stock-indicator");
+
+    if (stockIndicator) {
+
+        stockIndicator.style.backgroundColor = stockDisplay.color;
+
+    }
 
     $("productBreadcrumb").textContent =
         "Home / Products / "+(item.category || "General");
@@ -1651,9 +2312,32 @@ function openProductView(index) {
 
 }
 
+
+/* =========================================================
+   VISIT CURRENT PRODUCT SELLER
+========================================================= */
+
+function visitCurrentSeller() {
+
+    if (!activeProduct || !activeProduct.sellerId) {
+
+        showToast("Seller information unavailable");
+
+        return;
+    }
+
+    window.location.href =
+        "marketDisplay.php?seller=" +
+        encodeURIComponent(activeProduct.sellerId);
+
+}
+
+
 /* CLOSE PRODUCT VIEW */
 
 function closeProductView() {
+
+    if (!$("productView").classList.contains("active")) return;
 
     $("productView").classList.remove("active");
 
@@ -1661,8 +2345,17 @@ function closeProductView() {
 
     resetProductZoom();
 
-}
+    // If closed using the X button, remove the temporary
+    // history entry without navigating away from the page.
+    if (productViewHistoryActive) {
 
+        productViewHistoryActive = false;
+
+        history.back();
+
+    }
+
+}
 /* GALLERY */
 
 function renderProductGallery(details) {
@@ -2001,40 +2694,266 @@ function selectProductOption(button,name,value) {
 
 }
 
-/* QUANTITY */
+/* =========================================================
+   QUANTITY CALCULATOR
+   EACH + MEASUREMENT PRODUCTS
+========================================================= */
 
-function changeViewQuantity(amount) {
+let quantityMode = "each";
 
-    viewQuantity = Math.max(
-        1,
-        Math.min(99,viewQuantity+amount)
-    );
+const quantityCalc = $("quantityCalc");
+const quantityInput = $("viewQuantity");
 
-    $("viewQuantity").value = viewQuantity;
 
-    updateViewTotal();
+/* ---------------------------------------------------------
+   DETECT PRODUCT UNIT
+--------------------------------------------------------- */
+
+function isMeasurementProduct(product) {
+
+    const unit = String(product?.unit || "")
+        .trim()
+        .toLowerCase();
+
+    return unit !== "" && unit !== "each";
 
 }
 
-$("viewQuantity").addEventListener("input",function(){
 
-    viewQuantity = Math.max(
-        1,
-        Math.min(99,parseInt(this.value)||1)
+/* ---------------------------------------------------------
+   FORMAT QUANTITY AS MIXED FRACTIONS
+--------------------------------------------------------- */
+
+function formatQuantity(value) {
+
+    return formatMixedFraction(value);
+
+}
+
+
+/* ---------------------------------------------------------
+   CONVERT MIXED FRACTIONS TO NUMBERS
+--------------------------------------------------------- */
+
+function parseQuantity(value) {
+
+    value = String(value).trim();
+
+    if (!value) return NaN;
+
+    const fractions = {
+        "¼": 0.25,
+        "½": 0.5,
+        "¾": 0.75,
+        "⅓": 1 / 3,
+        "⅔": 2 / 3,
+        "⅛": 0.125,
+        "⅜": 0.375,
+        "⅝": 0.625,
+        "⅞": 0.875
+    };
+
+    // Handle standalone fractions.
+    if (fractions[value] !== undefined) {
+        return fractions[value];
+    }
+
+    // Handle mixed fractions e.g. 1½ or 2¼.
+    const mixedMatch = value.match(/^(\d+)\s*([¼½¾⅓⅔⅛⅜⅝⅞])$/);
+
+    if (mixedMatch) {
+
+        return Number(mixedMatch[1]) +
+            fractions[mixedMatch[2]];
+
+    }
+
+    // Allow ordinary numeric input.
+    const number = Number(value);
+
+    return Number.isFinite(number) ? number : NaN;
+
+}
+
+
+/* ---------------------------------------------------------
+   INITIALIZE QUANTITY MODE
+--------------------------------------------------------- */
+
+function setQuantityMode(product) {
+
+    const measurement = isMeasurementProduct(product);
+
+    quantityMode = measurement ? "measurement" : "each";
+
+    quantityCalc.classList.toggle(
+        "measurement-mode",
+        measurement
     );
 
-    this.value = viewQuantity;
+    quantityCalc.classList.toggle(
+        "each-mode",
+        !measurement
+    );
+
+    quantityInput.min = measurement ? "0.25" : "1";
+
+    quantityInput.placeholder = measurement
+        ? "1½"
+        : "1";
+
+}
+
+
+/* ---------------------------------------------------------
+   DISPLAY CURRENT QUANTITY
+--------------------------------------------------------- */
+
+function renderViewQuantity() {
+
+    quantityInput.value = quantityMode === "measurement"
+        ? formatQuantity(viewQuantity)
+        : String(Math.round(viewQuantity));
+
+}
+
+/* ---------------------------------------------------------
+   CHANGE QUANTITY
+--------------------------------------------------------- */
+
+function changeViewQuantity(amount) {
+
+    if (!activeProduct || !Number.isFinite(amount)) return;
+
+    const stock = Number(activeProduct.stockQuantity ?? 0);
+
+    const minimum = quantityMode === "measurement" ? 0.25 : 1;
+
+    // Each products must use whole numbers.
+    const maximum = quantityMode === "each"
+        ? Math.floor(stock)
+        : Math.floor(stock * 100) / 100;
+
+    if (maximum < minimum) {
+        showToast("This product is out of stock");
+        return;
+    }
+
+    let nextQuantity = viewQuantity + amount;
+
+    nextQuantity = Math.max(minimum, nextQuantity);
+    nextQuantity = Math.min(maximum, nextQuantity);
+    nextQuantity = Math.min(99, nextQuantity);
+
+    viewQuantity = quantityMode === "each"
+        ? Math.round(nextQuantity)
+        : Math.round(nextQuantity * 100) / 100;
+
+    renderViewQuantity();
+    updateViewTotal();
+}
+
+/* ---------------------------------------------------------
+   FRACTION AND WHOLE NUMBER BUTTONS
+--------------------------------------------------------- */
+
+// Use document-level delegation so clicks are still detected
+// even if another script interferes with the calculator element.
+document.addEventListener("click", function(e) {
+
+    const button = e.target.closest(
+        "#quantityCalc .adjust-btn"
+    );
+
+    if (!button) return;
+
+    e.preventDefault();
+
+    const amount = parseFloat(button.dataset.value);
+
+    if (!Number.isFinite(amount)) return;
+
+    // Each products cannot use fractional adjustments.
+    if (
+        quantityMode === "each" &&
+        !Number.isInteger(amount)
+    ) {
+        return;
+    }
+
+    changeViewQuantity(amount);
+
+}, true);
+
+
+/* ---------------------------------------------------------
+   MANUAL QUANTITY INPUT
+--------------------------------------------------------- */
+
+quantityInput.addEventListener("change", function() {
+
+    let parsedQuantity = parseQuantity(this.value);
+
+    if (!Number.isFinite(parsedQuantity)) {
+
+        renderViewQuantity();
+
+        return;
+
+    }
+
+    const minimum = quantityMode === "measurement"
+        ? 0.25
+        : 1;
+
+    const stock = Number(activeProduct?.stockQuantity ?? 0);
+
+    const maximum = quantityMode === "each"
+        ? Math.floor(stock)
+        : Math.floor(stock * 100) / 100;
+
+    if (maximum < minimum) {
+        showToast("This product is out of stock");
+        viewQuantity = 0;
+        renderViewQuantity();
+        updateViewTotal();
+        return;
+    }
+
+    if (parsedQuantity > maximum) {
+        parsedQuantity = maximum;
+        showToast("Only " + formatQuantity(maximum) + " available in stock");
+    }
+
+    parsedQuantity = Math.max(minimum, parsedQuantity);
+    parsedQuantity = Math.min(99, parsedQuantity);
+
+    if (quantityMode === "each") {
+
+        parsedQuantity = Math.round(parsedQuantity);
+
+    }
+
+    viewQuantity = Math.round(parsedQuantity * 100) / 100;
+
+    renderViewQuantity();
 
     updateViewTotal();
 
 });
 
+
+/* ---------------------------------------------------------
+   UPDATE ESTIMATED TOTAL
+--------------------------------------------------------- */
+
 function updateViewTotal() {
 
     if (!activeProduct) return;
 
-    $("viewTotalPrice").textContent =
-        money(activeProduct.price*viewQuantity);
+    const total = Number(activeProduct.price) * viewQuantity;
+
+    $("viewTotalPrice").textContent = money(total);
 
 }
 
@@ -2126,6 +3045,20 @@ function viewAddToCart() {
 
     const product = activeProduct;
 
+    const stock = Number(product.stockQuantity ?? 0);
+
+    if (stock <= 0) {
+        showToast("This product is out of stock");
+        return;
+    }
+
+    if (viewQuantity > stock) {
+        showToast(
+            "Only " + formatQuantity(stock) + " available in stock"
+        );
+        return;
+    }
+
     const details = getProductDetails(product);
 
     const cartItem = {
@@ -2203,7 +3136,7 @@ function renderRelatedProducts(current) {
 
             <div class="product-info">
 
-                <div class="product-title">${item.title}</div>
+                <div class="product-title">${item.description}</div>
 
                 <div class="product-price">${money(item.price)}</div>
 

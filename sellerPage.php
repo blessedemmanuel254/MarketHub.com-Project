@@ -2648,6 +2648,7 @@ if (isset($_GET['edit_product_id'])) {
 
 // ---------- ADD PRODUCT ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['edit_product_id']) && !isset($_POST['delete_product_id'])) {
+$newImageUploaded = false;
 
 $productName = smartTitleCase($_POST['name'] ?? '');
 $category    = trim($_POST['category'] ?? '');
@@ -3449,57 +3450,73 @@ if ($unit === 'Each') {
    PRODUCT REPRESENTATION
 ========================================= */
 
-$representation = $isPublic
-    ? $existingRepresentation
-    : ($_POST['representation'] ?? 'image');
-
-$productColor = $isPublic
-    ? $existingProductColor
-    : null;
-
-$productShape = $isPublic
-    ? $existingProductShape
-    : null;
-
 $allowedRepresentations = ['image', 'color', 'shape'];
 
-if (!in_array($representation, $allowedRepresentations, true)) {
+$allowedShapes = [
+    'circle',
+    'square',
+    'triangle',
+    'diamond',
+    'star'
+];
 
-    $error = "Invalid product representation selected.";
+$representationChanged =
+    ($_POST['representation_changed'] ?? '0') === '1';
 
-} elseif ($representation === 'color') {
+if ($isPublic || !$representationChanged) {
 
-    $submittedColor = $_POST['product_color'] ?? '';
+    /*
+     * Preserve the database representation when:
+     * 1. The product is public.
+     * 2. The seller has not intentionally changed it.
+     */
 
-    if (!preg_match('/^#[0-9A-Fa-f]{6}$/', $submittedColor)) {
+    $representation = $existingRepresentation;
+    $productColor = $existingProductColor;
+    $productShape = $existingProductShape;
 
-        $error = "Please select a valid product color.";
+} else {
 
-    } else {
+    $representation = trim(
+        $_POST['representation'] ?? ($representation ?? 'image')
+    );
 
-        $productColor = strtoupper($submittedColor);
+    $productColor = null;
+    $productShape = null;
 
-    }
+    if (!in_array($representation, $allowedRepresentations, true)) {
 
-} elseif ($representation === 'shape') {
+        $error = "Invalid product representation selected.";
 
-    $submittedShape = $_POST['product_shape'] ?? '';
+    } elseif ($representation === 'color') {
 
-    $allowedShapes = [
-        'circle',
-        'square',
-        'triangle',
-        'diamond',
-        'star'
-    ];
+        $submittedColor = trim($_POST['product_color'] ?? '');
 
-    if (!in_array($submittedShape, $allowedShapes, true)) {
+        if (!preg_match('/^#[0-9A-Fa-f]{6}$/', $submittedColor)) {
 
-        $error = "Please select a valid product shape.";
+            $error = "Please select a valid product color.";
 
-    } else {
+        } else {
 
-        $productShape = $submittedShape;
+            $productColor = strtoupper($submittedColor);
+
+        }
+
+    } elseif ($representation === 'shape') {
+
+        $submittedShape = strtolower(
+            trim($_POST['product_shape'] ?? '')
+        );
+
+        if (!in_array($submittedShape, $allowedShapes, true)) {
+
+            $error = "Please select a valid product shape.";
+
+        } else {
+
+            $productShape = $submittedShape;
+
+        }
 
     }
 
@@ -3639,13 +3656,32 @@ $galleryUploads = [];
 /* =========================================
    FETCH EXISTING GALLERY IMAGES AND HASHES
 ========================================= */
+$existingGalleryImagesForEdit = [];
 
 $existingGalleryPaths = [];
 $existingGalleryHashes = [];
 $existingGalleryPhashes = [];
 
+$galleryImagesToDelete = [];
+$deletedGalleryFiles = [];
+
+$removeGalleryIds = array_values(array_unique(array_filter(
+    array_map('intval', $_POST['remove_gallery_image_ids'] ?? []),
+    fn($id) => $id > 0
+)));
+
 $stmt = $conn->prepare("
-    SELECT image_path, image_hash, image_phash
+    SELECT
+        image_id,
+        image_path,
+        image_hash,
+        image_phash,
+        image_width,
+        image_height,
+        image_size_kb,
+        image_format,
+        is_primary,
+        display_order
     FROM product_images
     WHERE product_id = ?
 ");
@@ -3657,6 +3693,21 @@ $result = $stmt->get_result();
 
 while ($image = $result->fetch_assoc()) {
 
+    $imageId = (int)$image['image_id'];
+
+    $existingGalleryImagesForEdit[$imageId] = $image;
+
+    /*
+     * Only stage images that actually belong
+     * to the product being edited.
+     */
+    if (in_array($imageId, $removeGalleryIds, true)) {
+
+        $galleryImagesToDelete[] = $image;
+
+        continue;
+    }
+
     $existingGalleryPaths[] = $image['image_path'];
 
     if (!empty($image['image_hash'])) {
@@ -3666,28 +3717,43 @@ while ($image = $result->fetch_assoc()) {
     if (!empty($image['image_phash'])) {
         $existingGalleryPhashes[] = $image['image_phash'];
     }
+
 }
 
 $stmt->close();
 
 
 /* =========================================
-   INCLUDE PRIMARY PRODUCT IMAGE
+   CHECK WHETHER PRIMARY IMAGE IS BEING REMOVED
 ========================================= */
 
-if (!empty($currentImage)) {
+$primaryImageBeingRemoved = false;
 
-    if (!in_array(
-        $currentImage,
-        $existingGalleryPaths,
-        true
-    )) {
+foreach ($galleryImagesToDelete as $image) {
 
-        $existingGalleryPaths[] = $currentImage;
-
+    if (
+        (int)$image['is_primary'] === 1 ||
+        $image['image_path'] === $currentImage
+    ) {
+        $primaryImageBeingRemoved = true;
+        break;
     }
 
-    // Include primary image hash in duplicate checking.
+}
+
+
+/* =========================================
+   INCLUDE PRIMARY IMAGE IF IT IS RETAINED
+========================================= */
+
+if (
+    !empty($currentImage) &&
+    !$primaryImageBeingRemoved &&
+    !in_array($currentImage, $existingGalleryPaths, true)
+) {
+
+    $existingGalleryPaths[] = $currentImage;
+
     if (!empty($currentHash)) {
         $existingGalleryHashes[] = $currentHash;
     }
@@ -3695,8 +3761,8 @@ if (!empty($currentImage)) {
     if (!empty($currentPhash)) {
         $existingGalleryPhashes[] = $currentPhash;
     }
-}
 
+}
 
 /*
  * Count newly uploaded gallery images.
@@ -4292,6 +4358,133 @@ if (empty($error)) {
     $savedGalleryFiles = [];
 
     try {
+        /* =========================================
+        REMOVE SELECTED EXISTING GALLERY IMAGES
+        ========================================= */
+
+        foreach ($galleryImagesToDelete as $image) {
+
+            $imageId = (int)$image['image_id'];
+
+            $deleteStmt = $conn->prepare("
+                DELETE FROM product_images
+                WHERE image_id = ?
+                AND product_id = ?
+            ");
+
+            $deleteStmt->bind_param(
+                "ii",
+                $imageId,
+                $editProductId
+            );
+
+            if (!$deleteStmt->execute()) {
+
+                throw new Exception(
+                    "Failed to remove a gallery image."
+                );
+
+            }
+
+            $deleteStmt->close();
+
+            /*
+            * Remember the physical file.
+            * It will only be deleted after the transaction commits.
+            */
+            $deletedGalleryFiles[] = $image['image_path'];
+
+        }
+
+
+        /* =========================================
+        REPLACE PRIMARY IMAGE IF IT WAS REMOVED
+        ========================================= */
+
+        if ($primaryImageBeingRemoved) {
+
+            /*
+            * Find the first remaining saved gallery image.
+            */
+            $stmt = $conn->prepare("
+                SELECT
+                    image_id,
+                    image_path,
+                    image_hash,
+                    image_phash,
+                    image_width,
+                    image_height,
+                    image_size_kb,
+                    image_format
+                FROM product_images
+                WHERE product_id = ?
+                ORDER BY display_order ASC, image_id ASC
+                LIMIT 1
+            ");
+
+            $stmt->bind_param("i", $editProductId);
+            $stmt->execute();
+
+            $replacementImage = $stmt->get_result()->fetch_assoc();
+
+            $stmt->close();
+
+            if (!$replacementImage) {
+
+                throw new Exception(
+                    "Keep at least one existing gallery image when removing the primary image."
+                );
+
+            }
+
+            /*
+            * Promote the replacement image.
+            */
+            $replacementId = (int)$replacementImage['image_id'];
+
+            $stmt = $conn->prepare("
+                UPDATE product_images
+                SET is_primary = CASE
+                    WHEN image_id = ? THEN 1
+                    ELSE 0
+                END
+                WHERE product_id = ?
+            ");
+
+            $stmt->bind_param(
+                "ii",
+                $replacementId,
+                $editProductId
+            );
+
+            if (!$stmt->execute()) {
+
+                throw new Exception(
+                    "Failed to update the primary gallery image."
+                );
+
+            }
+
+            $stmt->close();
+
+
+            /*
+            * Update the main product image fields.
+            * This keeps the product card and gallery in sync.
+            */
+            $imageToSave = $replacementImage['image_path'];
+
+            $imgHash = $replacementImage['image_hash'];
+            $imgPhash = $replacementImage['image_phash'];
+
+            $row['image_width'] = $replacementImage['image_width'];
+            $row['image_height'] = $replacementImage['image_height'];
+            $row['image_size_kb'] = $replacementImage['image_size_kb'];
+            $row['image_format'] = $replacementImage['image_format'];
+            $row['image_hash'] = $replacementImage['image_hash'];
+            $row['image_phash'] = $replacementImage['image_phash'];
+
+        }
 
         /* =========================================
            UPDATE MAIN PRODUCT
@@ -4390,7 +4583,7 @@ if (empty($error)) {
             $stmt->bind_param(
                 "is",
                 $editProductId,
-                $currentImage
+                $imageToSave
             );
 
             $stmt->execute();
@@ -4405,7 +4598,7 @@ if (empty($error)) {
              * Register legacy primary image.
              */
 
-            if (!empty($currentImage) && !$primaryExists) {
+            if (!empty($imageToSave) && !$primaryExists) {
 
                 $primaryWidth =
                     (int) ($row['image_width'] ?? 0);
@@ -4446,7 +4639,7 @@ if (empty($error)) {
                     "issiidss",
 
                     $editProductId,
-                    $currentImage,
+                    $imageToSave,
                     $primaryHash,
                     $primaryWidth,
                     $primaryHeight,
@@ -4646,7 +4839,24 @@ if (empty($error)) {
         ========================================= */
 
         $conn->commit();
+        /*
+        * Delete removed image files only after
+        * the database transaction succeeds.
+        */
+        foreach ($deletedGalleryFiles as $deletedFile) {
 
+            /*
+            * Never delete the image currently used
+            * as the main product image.
+            */
+            if (
+                $deletedFile !== $imageToSave &&
+                is_file($deletedFile)
+            ) {
+                unlink($deletedFile);
+            }
+
+        }
         $success =
             "Product updated successfully! "
             . "<span class='redirect-msg'></span>";
@@ -4661,6 +4871,7 @@ if (empty($error)) {
         $sellingPrice = '';
         $stock = '';
         $originalPrice = '';
+        
 
     } catch (Throwable $e) {
 
@@ -6190,6 +6401,7 @@ if (
 /* =========================================================
    FETCH SELLER SALES LEDGER ITEMS
    One row per item; JavaScript groups items by order.
+   Preserve historical records even if products are deleted.
 ========================================================= */
 
 $ledgerRows = [];
@@ -6202,24 +6414,29 @@ $stmt = $conn->prepare("
         o.payment_method,
 
         oi.item_id,
+        oi.product_id,
         oi.quantity,
         oi.price,
-        p.sale_type,
-        p.unit,
+
+        COALESCE(p.sale_type, 'Each') AS sale_type,
+        COALESCE(p.unit, '') AS unit,
 
         COALESCE(
             oi.subtotal,
             oi.quantity * oi.price
         ) AS line_total,
 
-        p.product_name
+        COALESCE(
+            p.product_name,
+            CONCAT('Deleted product #', oi.product_id)
+        ) AS product_name
 
     FROM orders o
 
     INNER JOIN order_items oi
         ON oi.order_id = o.order_id
 
-    INNER JOIN productservicesrentals p
+    LEFT JOIN productservicesrentals p
         ON p.product_id = oi.product_id
 
     WHERE oi.seller_id = ?
@@ -6230,29 +6447,42 @@ $stmt = $conn->prepare("
         oi.item_id ASC
 ");
 
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-
-$result = $stmt->get_result();
-
-while ($row = $result->fetch_assoc()) {
-    $ledgerRows[] = $row;
-}
-
-$stmt->close();
-
-$ledgerRowsJson = json_encode(
-    $ledgerRows,
-    JSON_HEX_TAG
-    | JSON_HEX_APOS
-    | JSON_HEX_QUOT
-    | JSON_HEX_AMP
-    | JSON_UNESCAPED_UNICODE
-    | JSON_INVALID_UTF8_SUBSTITUTE
-);
-
-if ($ledgerRowsJson === false) {
+if (!$stmt) {
+    error_log("Sales Ledger Prepare Error: " . $conn->error);
     $ledgerRowsJson = '[]';
+
+} else {
+
+    $stmt->bind_param("i", $user_id);
+
+    $stmt->execute();
+
+    $result = $stmt->get_result();
+
+    while ($row = $result->fetch_assoc()) {
+        $ledgerRows[] = $row;
+    }
+
+    $stmt->close();
+
+    $ledgerRowsJson = json_encode(
+        $ledgerRows,
+        JSON_HEX_TAG
+        | JSON_HEX_APOS
+        | JSON_HEX_QUOT
+        | JSON_HEX_AMP
+        | JSON_UNESCAPED_UNICODE
+        | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+
+    if ($ledgerRowsJson === false) {
+
+        error_log(
+            "Sales Ledger JSON Error: " . json_last_error_msg()
+        );
+
+        $ledgerRowsJson = '[]';
+    }
 }
 
 /* =========================================================
@@ -8278,7 +8508,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'mark_shipped') {
 
                     <p>
                         No products here.
-                        Click "Go Back" to update your store.
+                        Click "My Store" to add products.
                     </p>
 
                 </div>
@@ -10991,7 +11221,13 @@ renderLedger();
             <form method="POST" enctype="multipart/form-data">
 
                 <?php if ($editMode): ?>
-                    <input type="hidden" name="edit_product_id" value="<?= $editProductId ?>">   
+                    <input type="hidden" name="edit_product_id" value="<?= $editProductId ?>">
+                    <input
+                        type="hidden"
+                        name="representation_changed"
+                        id="representationChanged"
+                        value="0"
+                    >
                     <div class="card-topbar">
                         <div class="visibility-control">
                             <div class="visibility-copy">
@@ -11348,34 +11584,33 @@ renderLedger();
                                     <div
                                         class="multi-photo-item existing-gallery-image"
                                         data-image-id="<?= (int)$image['image_id'] ?>"
-                                        data-image-path="<?= htmlspecialchars(
-                                            $image['image_path'],
-                                            ENT_QUOTES
-                                        ) ?>"
+                                        data-image-path="<?= htmlspecialchars($image['image_path'], ENT_QUOTES) ?>"
                                     >
 
                                         <img
-                                            src="<?= htmlspecialchars(
-                                                $image['image_path'],
-                                                ENT_QUOTES
-                                            ) ?>"
+                                            src="<?= htmlspecialchars($image['image_path'], ENT_QUOTES) ?>"
                                             alt="Existing product image"
                                         >
 
                                         <?php if ((int)$image['is_primary'] === 1): ?>
-
-                                            <span class="primary-image-label">
-                                                Primary
-                                            </span>
-
+                                            <span class="primary-image-label">Primary</span>
                                         <?php endif; ?>
+
+                                        <div
+                                            type="button"
+                                            class="multi-photo-remove existing-image-remove"
+                                            aria-label="Remove saved image"
+                                            title="Remove image"
+                                        >
+                                            <i class="fa-solid fa-trash"></i>
+                                        </div>
 
                                     </div>
 
                                 <?php endforeach; ?>
 
                             </div>
-
+                            <div id="removedGalleryImages"></div>
                             <small id="galleryValidationMessage"></small>
 
                         </div>
@@ -11406,9 +11641,15 @@ renderLedger();
                                 <div class="rep-options">
 
                                     <!-- IMAGE OPTION -->
-                                    <div class="rep-option active" id="repImageOption">
+                                    <div class="rep-option <?= (($representation ?? 'image') === 'image') ? 'active' : '' ?>" id="repImageOption">
                                         <label class="rep-header">
-                                        <input type="radio" name="representation" value="image" checked id="repImageRadio">
+                                        <input
+                                            type="radio"
+                                            name="representation" onchange="document.getElementById('representationChanged').value='1'"
+                                            value="image"
+                                            id="repImageRadio"
+                                            <?= (($representation ?? 'image') === 'image') ? 'checked' : '' ?>
+                                        >
                                         <span class="rep-icon"><i class="fa-solid fa-image"></i></span> Image
                                         </label>
 
@@ -11491,17 +11732,15 @@ renderLedger();
 
 
                                     <!-- COLOR OPTION -->
-                                    <div class="rep-option <?= ($representation === 'color') ? 'active' : '' ?>"
-                                        id="repColorOption">
+                                    <div class="rep-option <?= (($representation ?? 'image') === 'color') ? 'active' : '' ?>" id="repColorOption">
 
                                         <label class="rep-header">
-
                                             <input
                                                 type="radio"
-                                                name="representation"
+                                                name="representation" onchange="document.getElementById('representationChanged').value='1'"
                                                 value="color"
                                                 id="repColorRadio"
-                                                <?= ($representation === 'color') ? 'checked' : '' ?>
+                                                <?= (($representation ?? 'image') === 'color') ? 'checked' : '' ?>
                                             >
 
                                             <span class="rep-icon">
@@ -11548,17 +11787,15 @@ renderLedger();
 
 
                                     <!-- SHAPE OPTION -->
-                                    <div class="rep-option <?= ($representation === 'shape') ? 'active' : '' ?>"
-                                        id="repShapeOption">
+                                    <div class="rep-option <?= (($representation ?? 'image') === 'shape') ? 'active' : '' ?>" id="repShapeOption">
 
                                         <label class="rep-header">
-
                                             <input
                                                 type="radio"
-                                                name="representation"
+                                                name="representation" onchange="document.getElementById('representationChanged').value='1'"
                                                 value="shape"
                                                 id="repShapeRadio"
-                                                <?= ($representation === 'shape') ? 'checked' : '' ?>
+                                                <?= (($representation ?? 'image') === 'shape') ? 'checked' : '' ?>
                                             >
 
                                             <span class="rep-icon">
@@ -11581,7 +11818,13 @@ renderLedger();
                                                     name="product_shape"
                                                     id="productShape"
                                                     value="<?= htmlspecialchars(
-                                                        !empty($productShape) ? $productShape : 'circle',
+                                                        !empty($productShape)
+                                                            ? $productShape
+                                                            : (
+                                                                (($representation ?? '') === 'shape')
+                                                                    ? ($existingProductShape ?? '')
+                                                                    : 'circle'
+                                                            ),
                                                         ENT_QUOTES
                                                     ) ?>"
                                                 >
@@ -11867,6 +12110,66 @@ renderLedger();
 
     const photoCount =
         document.getElementById("photoCount");
+    /* =====================================================
+    REMOVE EXISTING DATABASE GALLERY IMAGES
+    ===================================================== */
+
+    const removedGalleryImages =
+        document.getElementById("removedGalleryImages");
+
+    if (multiPhotoPreview && removedGalleryImages) {
+
+        multiPhotoPreview.addEventListener("click", function (event) {
+
+            const removeButton = event.target.closest(
+                ".existing-image-remove"
+            );
+
+            if (!removeButton) return;
+
+            const imageItem = removeButton.closest(
+                ".existing-gallery-image"
+            );
+
+            if (!imageItem) return;
+
+            const imageId = imageItem.dataset.imageId;
+
+            if (!imageId) return;
+
+            /*
+            * Prevent the same image ID from being submitted twice.
+            */
+            const alreadyMarked = removedGalleryImages.querySelector(
+                `input[value="${imageId}"]`
+            );
+
+            if (alreadyMarked) return;
+
+            /*
+            * Record the database image ID for PHP.
+            */
+            const hiddenInput = document.createElement("input");
+
+            hiddenInput.type = "hidden";
+            hiddenInput.name = "remove_gallery_image_ids[]";
+            hiddenInput.value = imageId;
+
+            removedGalleryImages.appendChild(hiddenInput);
+
+            /*
+            * Remove the saved image from the visual preview.
+            */
+            imageItem.remove();
+
+            /*
+            * Refresh the gallery count.
+            */
+            updateGalleryCount();
+
+        });
+
+    }
 
     const galleryValidationMessage =
         document.getElementById("galleryValidationMessage");
@@ -12569,65 +12872,90 @@ const currentImageField =
 
 const representationField = document.getElementById("representationField");
 
+// Tracks whether the form has been switched to Add Product
+// without reloading the page.
+let forceAddProductMode = false;
 
 function updatePublicMode() {
 
-    if (!publicToggle) return;
-
     const isPublic =
+        !forceAddProductMode &&
+        publicToggle &&
         publicToggle.getAttribute("aria-checked") === "true";
 
-    // Update switch appearance and accessibility state
-    publicToggle.setAttribute(
-        "aria-checked",
-        isPublic ? "true" : "false"
-    );
+    // Update the switch and hidden database value
+    if (publicToggle) {
+        publicToggle.setAttribute(
+            "aria-checked",
+            isPublic ? "true" : "false"
+        );
+    }
 
-    switchState.textContent = isPublic ? "ON" : "OFF";
+    if (switchState) {
+        switchState.textContent = isPublic ? "ON" : "OFF";
+    }
 
-    isPublicInput.value = isPublic ? "1" : "0";
+    if (isPublicInput) {
+        isPublicInput.value = isPublic ? "1" : "0";
+    }
 
-    // Description: public only
+    // Public-only fields
     if (descriptionField) {
         descriptionField.hidden = !isPublic;
+        descriptionField.style.display = isPublic ? "" : "none";
     }
 
-    // Original price: public only
     if (originalPriceField) {
         originalPriceField.hidden = !isPublic;
+        originalPriceField.style.display = isPublic ? "" : "none";
     }
 
-    // Buying price: private only
+    if (galleryField) {
+        galleryField.hidden = !isPublic;
+        galleryField.style.display = isPublic ? "" : "none";
+    }
+
+    // Buying price: private mode and Add Product mode
     if (buyingPriceGroup) {
         buyingPriceGroup.hidden = isPublic;
+        buyingPriceGroup.style.display = isPublic ? "none" : "";
     }
 
-    // Do not require a hidden buying price
     if (buyingPriceInput) {
         buyingPriceInput.required = !isPublic;
     }
 
-    // Multiple photos: public only
-    if (galleryField) {
-        galleryField.hidden = !isPublic;
-    }
-
-    // Current product image: private only
+    // Private/edit-only image field
     if (currentImageField) {
-        currentImageField.hidden = isPublic;
+        const showCurrentImage = !isPublic && !forceAddProductMode;
+
+        currentImageField.hidden = !showCurrentImage;
+        currentImageField.style.display = showCurrentImage ? "" : "none";
     }
 
-    // Image, colour and shape representation: private only
+    // Product representation:
+    // Visible in private mode and Add Product mode.
     if (representationField) {
         representationField.hidden = isPublic;
+        representationField.style.display = isPublic ? "none" : "";
+    }
+
+    // Hide the public switch itself when entering Add Product mode
+    const cardTopbar = document.querySelector(
+        "#add-products .card-topbar"
+    );
+
+    if (cardTopbar) {
+        cardTopbar.style.display = forceAddProductMode ? "none" : "";
     }
 }
 
-
-// Toggle when clicked
 if (publicToggle) {
 
     publicToggle.addEventListener("click", function () {
+
+        // A manual switch click means we are in normal edit mode.
+        forceAddProductMode = false;
 
         const currentlyPublic =
             this.getAttribute("aria-checked") === "true";
@@ -12638,7 +12966,6 @@ if (publicToggle) {
         );
 
         updatePublicMode();
-
     });
 
     // Apply the correct state when the edit form loads
@@ -14715,7 +15042,9 @@ const salesNavigationState = {
 
     currentPage: 1,
 
-    productsPerPage: 14
+    productsPerPage: 14,
+
+    searchQuery: ''
 
 };
 
@@ -14756,6 +15085,7 @@ function loadSalesNavigationState() {
 
         salesNavigationState.currentPage =
             state.currentPage ?? 1;
+        salesNavigationState.searchQuery = '';
 
     } catch (error) {
 
@@ -15800,6 +16130,68 @@ function getFilteredSalesCards() {
     );
 
 }
+/* =========================================================
+   SEARCH FILTER FOR SALES PRODUCTS
+
+   Searches within the products already selected by
+   the custom group/subgroup navigation.
+
+   The search JS can also request all products by
+   setting salesNavigationState.searchQuery.
+========================================================= */
+
+function getSalesSearchFilteredCards(cards) {
+
+    const query = String(
+        salesNavigationState.searchQuery || ''
+    )
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+
+    if (!query) {
+        return cards;
+    }
+
+    const keywords = query.split(/\s+/).filter(Boolean);
+
+    return cards.filter(function(card) {
+
+        const searchableText = [
+
+            card.dataset.productName,
+
+            card.dataset.productId,
+
+            card.dataset.searchName,
+
+            card.dataset.searchCategory,
+
+            card.dataset.searchBrand,
+
+            card.dataset.searchSku,
+
+            card.dataset.searchBarcode,
+
+            card.dataset.unit,
+
+            card.textContent
+
+        ].join(' ')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+
+        return keywords.every(function(keyword) {
+
+            return searchableText.includes(keyword);
+
+        });
+
+    });
+
+}
 
 /* =========================================================
    RENDER / FILTER PRODUCTS
@@ -15818,8 +16210,22 @@ function renderSalesProducts() {
         getSalesProductCards();
 
 
-    const filteredCards =
+    /* =====================================================
+    APPLY GROUP/SUBGROUP FILTER
+    ===================================================== */
+
+    const navigationFilteredCards =
         getFilteredSalesCards();
+
+
+    /* =====================================================
+    APPLY SEARCH FILTER
+    ===================================================== */
+
+    const filteredCards =
+        getSalesSearchFilteredCards(
+            navigationFilteredCards
+        );
 
 
     const navigationCard =

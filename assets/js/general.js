@@ -1207,6 +1207,22 @@ function toggleProductsAdd(showAdd) {
       return;
   }
 
+    // Force the entire form into Add Product mode.
+    forceAddProductMode = true;
+
+    // Reset the public switch.
+    if (publicToggle) {
+        publicToggle.setAttribute("aria-checked", "false");
+    }
+
+    if (isPublicInput) {
+        isPublicInput.value = "0";
+    }
+
+    if (switchState) {
+        switchState.textContent = "OFF";
+    }
+
   // =====================================================
   // 1. REMOVE EDIT ID FROM BROWSER URL
   // =====================================================
@@ -1242,7 +1258,9 @@ function toggleProductsAdd(showAdd) {
       'input[name="stock"]',
       'input[name="bPrice"]',
       'input[name="sPrice"]',
-      'input[name="new_custom_category"]'
+      'input[name="new_custom_category"]',
+      'input[name="oPrice"]',
+      'textarea[name="description"]'
   ].forEach(selector => {
 
       const field = form.querySelector(selector);
@@ -1337,11 +1355,14 @@ function toggleProductsAdd(showAdd) {
 
   if (submitButton) submitButton.textContent = "Add Product";
 
-  // =====================================================
-  // 8. OPEN FORM WITHOUT RELOADING
-  // =====================================================
+    // =====================================================
+    // 8. OPEN FORM WITHOUT RELOADING
+    // =====================================================
 
-  showSellerProductsView("add");
+    // Force all public-related fields OFF.
+    updatePublicMode();
+
+    showSellerProductsView("add");
 }
 
 // =====================================================
@@ -5535,9 +5556,22 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 
+
 /* ============================================================
    MAKETHUB SELLER POS
-   SEARCH ACROSS THE ENTIRE STORE
+   SEARCH + SALESBOARD PAGINATION INTEGRATION
+
+   The general salesboard JS controls:
+   - Product visibility
+   - Group/subgroup filtering
+   - Pagination
+   - Previous/Next navigation
+
+   This script controls:
+   - Search inputs
+   - Search synchronization
+   - Search result messages
+   - Clearing search
 ============================================================ */
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -5554,10 +5588,6 @@ document.addEventListener('DOMContentLoaded', function () {
         )
     ];
 
-    const productsGrid = document.getElementById(
-        'salesProductsGrid'
-    );
-
     const resultsContainer = document.getElementById(
         'storeSearchResults'
     );
@@ -5570,53 +5600,20 @@ document.addEventListener('DOMContentLoaded', function () {
         'storeSearchEmpty'
     );
 
-    const navigationCard = document.getElementById(
-        'salesProductsNavigationCard'
-    );
-
     const resetButton = document.getElementById(
         'resetStoreSearch'
     );
 
+    const productsGrid = document.getElementById(
+        'salesProductsGrid'
+    );
+
     if (!productsGrid || !searchInputs.length) return;
 
-    /*
-    ============================================================
-        GET ALL PRODUCT CARDS
-    ============================================================
-    */
 
-    const productCards = [
-        ...productsGrid.querySelectorAll('.cardContainer')
-    ];
-
-    /*
-       Remember existing visibility.
-
-       This allows the previous group/subgroup and pagination
-       display to be restored when search is cleared.
-    */
-
-    const originalVisibility = new Map();
-
-    productCards.forEach(card => {
-
-        originalVisibility.set(card, {
-            display: card.style.display,
-            hidden: card.hidden
-        });
-
-    });
-
-    const originalNavigationDisplay = navigationCard
-        ? navigationCard.style.display
-        : '';
-
-    /*
-    ============================================================
-        NORMALIZE SEARCH TEXT
-    ============================================================
-    */
+    /* ========================================================
+       NORMALIZE SEARCH
+    ======================================================== */
 
     function normalize(value) {
 
@@ -5628,86 +5625,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     }
 
-    /*
-    ============================================================
-        BUILD PRODUCT SEARCHABLE CONTENT
-    ============================================================
-    */
 
-    function getProductSearchText(card) {
-
-        const searchableFields = [
-
-            card.dataset.productName,
-
-            card.dataset.productId,
-
-            card.dataset.searchName,
-
-            card.dataset.searchCategory,
-
-            card.dataset.searchBrand,
-
-            card.dataset.searchSku,
-
-            card.dataset.searchBarcode,
-
-            card.dataset.unit,
-
-            card.textContent
-
-        ];
-
-        return normalize(searchableFields.join(' '));
-
-    }
-
-    /*
-    ============================================================
-        RESTORE ORIGINAL STORE DISPLAY
-    ============================================================
-    */
-
-    function restoreStore() {
-
-        productCards.forEach(card => {
-
-            const original = originalVisibility.get(card);
-
-            card.style.display = original.display;
-
-            card.hidden = original.hidden;
-
-            card.classList.remove('store-search-hidden');
-
-        });
-
-        if (navigationCard) {
-
-            navigationCard.style.display =
-                originalNavigationDisplay;
-
-            navigationCard.classList.remove(
-                'store-search-hidden'
-            );
-
-        }
-
-        if (resultsContainer) {
-            resultsContainer.style.display = 'none';
-        }
-
-        if (emptyMessage) {
-            emptyMessage.style.display = 'none';
-        }
-
-    }
-
-    /*
-    ============================================================
-        UPDATE CLEAR BUTTONS
-    ============================================================
-    */
+    /* ========================================================
+       UPDATE CLEAR BUTTONS
+    ======================================================== */
 
     function updateClearButtons(value) {
 
@@ -5722,122 +5643,96 @@ document.addEventListener('DOMContentLoaded', function () {
 
     }
 
-    /*
-    ============================================================
-        SEARCH ENGINE
-    ============================================================
-    */
 
-    function performStoreSearch(value) {
+    /* ========================================================
+       GET SEARCH RESULT COUNT
 
-        const query = normalize(value);
+       Counts all matching products, not just the
+       products currently displayed on the page.
+    ======================================================== */
 
-        updateClearButtons(query);
+    function getSearchResultCount(query) {
+
+        const cards = [
+            ...productsGrid.querySelectorAll('.cardContainer')
+        ];
+
+        const keywords = normalize(query)
+            .split(/\s+/)
+            .filter(Boolean);
+
+        if (!keywords.length) {
+            return cards.length;
+        }
+
+        return cards.filter(card => {
+
+            const searchableText = [
+
+                card.dataset.productName,
+                card.dataset.productId,
+                card.dataset.searchName,
+                card.dataset.searchCategory,
+                card.dataset.searchBrand,
+                card.dataset.searchSku,
+                card.dataset.searchBarcode,
+                card.dataset.unit,
+                card.textContent
+
+            ].join(' ');
+
+            const text = normalize(searchableText);
+
+            return keywords.every(keyword =>
+                text.includes(keyword)
+            );
+
+        }).length;
+
+    }
+
+
+    /* ========================================================
+       UPDATE SEARCH RESULTS
+    ======================================================== */
+
+    function updateSearchResults(query) {
+
+        const normalizedQuery = normalize(query);
+
+        updateClearButtons(normalizedQuery);
 
         /*
-           No search term:
-           Restore original group and pagination state.
+           SEARCH CLEARED
         */
 
-        if (!query) {
+        if (!normalizedQuery) {
 
-            restoreStore();
+            if (resultsContainer) {
+                resultsContainer.style.display = 'none';
+            }
+
+            if (emptyMessage) {
+                emptyMessage.style.display = 'none';
+            }
 
             return;
 
         }
 
-        /*
-           Split multiple words.
-
-           Example:
-           "blue cotton"
-
-           Both words must exist in the product information.
-        */
-
-        const keywords = query.split(/\s+/).filter(Boolean);
-
-        let matchedCount = 0;
 
         /*
-           Temporarily reveal all products.
-
-           This allows searching beyond the currently selected
-           custom group, subgroup or pagination page.
+           COUNT MATCHING PRODUCTS
         */
 
-        productCards.forEach(card => {
+        const matchedCount =
+            getSearchResultCount(normalizedQuery);
 
-            card.hidden = false;
-
-            const searchableText = getProductSearchText(card);
-
-            const matches = keywords.every(keyword =>
-                searchableText.includes(keyword)
-            );
-
-            if (matches) {
-
-                card.style.setProperty(
-                    'display',
-                    '',
-                    'important'
-                );
-
-                card.classList.remove('store-search-hidden');
-
-                matchedCount++;
-
-            } else {
-
-                card.style.setProperty(
-                    'display',
-                    'none',
-                    'important'
-                );
-
-                card.classList.add('store-search-hidden');
-
-            }
-
-        });
-
-        /*
-           Hide pagination while displaying search results.
-        */
-
-        if (navigationCard) {
-
-            navigationCard.style.setProperty(
-                'display',
-                'none',
-                'important'
-            );
-
-        }
-
-        /*
-           Hide the PHP empty-store message while searching.
-        */
-
-        const phpEmptyMessage = productsGrid.querySelector(
-            '.sales-empty-products'
-        );
-
-        if (phpEmptyMessage) {
-            phpEmptyMessage.style.display = 'none';
-        }
-
-        /*
-           Display number of matching products.
-        */
 
         if (resultsContainer) {
-
             resultsContainer.style.display = 'block';
-
         }
+
 
         if (resultsText) {
 
@@ -5848,9 +5743,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         }
 
-        /*
-           No matching products.
-        */
 
         if (emptyMessage) {
 
@@ -5861,19 +5753,54 @@ document.addEventListener('DOMContentLoaded', function () {
 
     }
 
-    /*
-    ============================================================
-        SYNCHRONIZE DESKTOP AND MOBILE SEARCH
-    ============================================================
-    */
+
+    /* ========================================================
+       PERFORM SEARCH
+
+       The salesboard navigation remains responsible
+       for rendering and pagination.
+    ======================================================== */
+
+    function performStoreSearch(value) {
+
+        /*
+           Share search query with the general salesboard.
+        */
+
+        if (typeof salesNavigationState !== 'undefined') {
+
+            salesNavigationState.searchQuery = value;
+
+            /*
+               Every new search starts on page 1.
+            */
+
+            salesNavigationState.currentPage = 1;
+
+            /*
+               Update the existing navigation renderer.
+            */
+
+            if (typeof renderSalesProducts === 'function') {
+
+                renderSalesProducts();
+
+            }
+
+        }
+
+        updateSearchResults(value);
+
+    }
+
+
+    /* ========================================================
+       SYNCHRONIZE SEARCH INPUTS
+    ======================================================== */
 
     searchInputs.forEach(input => {
 
         input.addEventListener('input', function () {
-
-            /*
-               Synchronize both search boxes.
-            */
 
             searchInputs.forEach(otherInput => {
 
@@ -5888,6 +5815,7 @@ document.addEventListener('DOMContentLoaded', function () {
             performStoreSearch(input.value);
 
         });
+
 
         input.addEventListener('focus', function () {
 
@@ -5905,11 +5833,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     });
 
-    /*
-    ============================================================
-        CLEAR SEARCH
-    ============================================================
-    */
+
+    /* ========================================================
+       CLEAR SEARCH
+    ======================================================== */
 
     function clearStoreSearch() {
 
@@ -5923,11 +5850,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
     }
 
+
     clearButtons.forEach(button => {
 
-        button.addEventListener('click', clearStoreSearch);
+        button.addEventListener(
+            'click',
+            clearStoreSearch
+        );
 
     });
+
 
     if (resetButton) {
 
@@ -5938,11 +5870,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     }
 
-    /*
-    ============================================================
-        ESCAPE KEY
-    ============================================================
-    */
+
+    /* ========================================================
+       ESCAPE KEY
+    ======================================================== */
 
     searchInputs.forEach(input => {
 
