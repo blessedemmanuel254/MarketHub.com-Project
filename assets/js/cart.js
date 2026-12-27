@@ -278,17 +278,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // ================= HEADER SECTION =================
 let headerTimer;
-let firstLoadShown = false; // ✅ FIX #1
 
+let firstLoadShown = false; // ✅ FIX #1
 function showTopSection(timeout = 3000) {
+  const productView = document.getElementById("productView");
+
+  // Pause top section while product view is active
+  if (productView && productView.classList.contains("active")) {
+      return;
+  }
+
   const header = document.querySelector(".topSection");
   if (!header) return;
 
   header.classList.add("show");
 
   clearTimeout(headerTimer);
+
   headerTimer = setTimeout(() => {
-    header.classList.remove("show");
+      // Check again in case product view opened during the timeout
+      if (productView && productView.classList.contains("active")) {
+          header.classList.remove("show");
+          return;
+      }
+
+      header.classList.remove("show");
   }, timeout);
 }
 
@@ -355,4 +369,182 @@ document.addEventListener("mousemove", (e) => {
       mouseCooldown = false;
     }, 1000); // throttle to prevent spam
   }
+});
+
+function getMarketplaceCart() {
+
+    try {
+
+        const cart = JSON.parse(
+            localStorage.getItem("makethubCart") || "[]"
+        );
+
+        return Array.isArray(cart) ? cart : [];
+
+    } catch (error) {
+
+        return [];
+
+    }
+
+}
+
+
+function updateMarketplaceCart() {
+
+    const cart = getMarketplaceCart();
+
+    const container =
+        document.getElementById("cartItems");
+
+    const emptyMessage =
+        document.getElementById("emptyCartMessage");
+
+    if (!container) return;
+
+    container.innerHTML = "";
+
+    let subtotal = 0;
+    let totalQuantity = 0;
+
+    cart.forEach((item, index) => {
+
+        const price = Number(item.price);
+        const quantity = Number(item.quantity);
+
+        subtotal += price * quantity;
+        totalQuantity += quantity;
+
+        const div = document.createElement("div");
+
+        div.className = "cart-item";
+
+        div.dataset.index = index;
+
+        div.innerHTML = `
+            <div class="cart-left">
+
+                <img src="${item.image_path || ''}" alt="">
+
+                <div class="cart-info">
+
+                    <h4></h4>
+
+                    <p>
+                        KES ${price.toLocaleString("en-KE", {
+                            minimumFractionDigits: 2
+                        })}
+                    </p>
+
+                    <button type="button"
+                            class="remove-btn">
+                        Remove
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div class="quantity-control">
+
+                <button type="button"
+                        class="qty-btn minus">
+                    -
+                </button>
+
+                <div class="qty-number">
+                    ${quantity}
+                </div>
+
+                <button type="button"
+                        class="qty-btn plus">
+                    +
+                </button>
+
+            </div>
+        `;
+
+        // Avoid inserting product names as raw HTML
+        div.querySelector("h4").textContent =
+            item.product_name;
+
+        container.appendChild(div);
+
+    });
+
+    container.style.display =
+        cart.length ? "block" : "none";
+
+    if (emptyMessage) {
+        emptyMessage.style.display =
+            cart.length ? "none" : "block";
+    }
+
+    const formattedTotal =
+        subtotal.toLocaleString("en-KE", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+    document.getElementById("subtotal").textContent =
+        `KES ${formattedTotal}`;
+
+    document.getElementById("total").textContent =
+        `KES ${formattedTotal}`;
+
+    document.querySelectorAll(".cart-count").forEach(el => {
+        el.textContent =
+            totalQuantity > 9 ? "9+" : totalQuantity;
+    });
+
+}
+
+document.addEventListener("click", function(event) {
+
+    const cartItem = event.target.closest(".cart-item");
+
+    if (!cartItem) return;
+
+    const index = Number(cartItem.dataset.index);
+
+    const cart = getMarketplaceCart();
+
+    if (!cart[index]) return;
+
+    if (event.target.closest(".remove-btn")) {
+
+        cart.splice(index, 1);
+
+    } else if (event.target.closest(".qty-btn.minus")) {
+
+        cart[index].quantity =
+            Number(cart[index].quantity) - 1;
+
+        if (cart[index].quantity <= 0) {
+            cart.splice(index, 1);
+        }
+
+    } else if (event.target.closest(".qty-btn.plus")) {
+
+        cart[index].quantity =
+            Number(cart[index].quantity) + 1;
+
+    } else {
+
+        return;
+
+    }
+
+    localStorage.setItem(
+        "makethubCart",
+        JSON.stringify(cart)
+    );
+
+    updateMarketplaceCart();
+
+});
+
+
+document.addEventListener("DOMContentLoaded", function() {
+    updateMarketplaceCart();
 });

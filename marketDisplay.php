@@ -485,7 +485,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
               throw new Exception("Seller not found for product ID {$productId}");
             }
             $quantity  = (int)$item['quantity'];
-            $price     = floatval($item['price']);
+            $priceStmt = $conn->prepare("
+              SELECT selling_price
+              FROM productservicesrentals
+              WHERE product_id = ?
+              LIMIT 1
+            ");
+
+            $priceStmt->bind_param("i", $productId);
+            $priceStmt->execute();
+            $priceStmt->bind_result($dbPrice);
+
+            if (!$priceStmt->fetch()) {
+              $priceStmt->close();
+              throw new Exception("Product not found.");
+            }
+
+            $priceStmt->close();
+
+            $price = (float)$dbPrice;
+
+            if ($price <= 0) {
+              throw new Exception("Invalid product price.");
+            }
 
             // Fetch product name from DB
             $nameStmt = $conn->prepare("SELECT product_name FROM productservicesrentals WHERE product_id = ? LIMIT 1");
@@ -566,53 +588,124 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     exit();
   }
-
+  
   /* ================= ADD TO CART ================= */
   if ($action === 'add_to_cart') {
-    
+
     if (!$isLoggedIn) {
-      echo json_encode(['success' => false, 'error' => 'Login Required']);
-      exit();
-    }
-
-    $productId = (int)($_POST['product_id'] ?? 0);
-
-    if ($productId <= 0) {
-        echo json_encode(['success' => false]);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Login Required'
+        ]);
         exit();
     }
 
-    // Check if already in cart
-    $check = $conn->prepare("
-        SELECT quantity FROM user_cart
-        WHERE user_id = ? AND product_id = ?
+    $productId = (int)($_POST['product_id'] ?? 0);
+    $quantity  = (int)($_POST['quantity'] ?? 1);
+
+    if ($productId <= 0 || $quantity <= 0) {
+        echo json_encode([
+            'success' => false,
+            'error' => 'Invalid product or quantity'
+        ]);
+        exit();
+    }
+
+    // Get available stock
+    $stockStmt = $conn->prepare("
+        SELECT stock_quantity
+        FROM productservicesrentals
+        WHERE product_id = ?
+          AND status = 'active'
+          AND is_public = 1
+        LIMIT 1
     ");
+
+    $stockStmt->bind_param("i", $productId);
+    $stockStmt->execute();
+    $stockStmt->bind_result($stock);
+
+    if (!$stockStmt->fetch()) {
+        $stockStmt->close();
+
+        echo json_encode([
+            'success' => false,
+            'error' => 'Product not found or unavailable'
+        ]);
+        exit();
+    }
+
+    $stockStmt->close();
+
+    if ($quantity > $stock) {
+        echo json_encode([
+            'success' => false,
+            'error' => 'Requested quantity exceeds available stock'
+        ]);
+        exit();
+    }
+
+    // Check whether product already exists in cart
+    $check = $conn->prepare("
+        SELECT quantity
+        FROM user_cart
+        WHERE user_id = ? AND product_id = ?
+        LIMIT 1
+    ");
+
     $check->bind_param("ii", $userId, $productId);
     $check->execute();
-    $check->bind_result($qty);
+    $check->bind_result($existingQuantity);
 
     if ($check->fetch()) {
+
         $check->close();
+
+        $newQuantity = (int)$existingQuantity + $quantity;
+
+        if ($newQuantity > $stock) {
+            echo json_encode([
+                'success' => false,
+                'error' => 'You have reached the available stock limit'
+            ]);
+            exit();
+        }
 
         $update = $conn->prepare("
             UPDATE user_cart
-            SET quantity = quantity + 1
+            SET quantity = ?
             WHERE user_id = ? AND product_id = ?
         ");
-        $update->bind_param("ii", $userId, $productId);
+
+        $update->bind_param(
+            "iii",
+            $newQuantity,
+            $userId,
+            $productId
+        );
+
         $update->execute();
         $update->close();
 
     } else {
-      $check->close();
 
-      $insert = $conn->prepare("
-          INSERT INTO user_cart (user_id, product_id, quantity)
-          VALUES (?, ?, 1)
-      ");
-      $insert->bind_param("ii", $userId, $productId);
-      $insert->execute();
-      $insert->close();
+        $check->close();
+
+        $insert = $conn->prepare("
+            INSERT INTO user_cart
+                (user_id, product_id, quantity)
+            VALUES (?, ?, ?)
+        ");
+
+        $insert->bind_param(
+            "iii",
+            $userId,
+            $productId,
+            $quantity
+        );
+
+        $insert->execute();
+        $insert->close();
     }
 
     echo json_encode(['success' => true]);
@@ -632,7 +725,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             uc.product_id,
             uc.quantity,
             p.product_name,
-            p.price,
+            p.selling_price AS price,
             p.image_path,
             p.user_id AS seller_id,
             u.business_name
@@ -1051,36 +1144,184 @@ if ($result) {
 $stmt->close();
 
 
+
 /* ---------- FETCH SELLER PRODUCTS ---------- */
 
 $productsByCategory = [];
+$productViewProducts = [];
 
 $productStmt = $conn->prepare("
-    SELECT 
+    SELECT
         product_id,
+        user_id,
         product_name,
+        description,
         category,
+        original_price,
         stock_quantity,
         selling_price,
+        unit,
         image_path
     FROM productservicesrentals
-    WHERE user_id = ? AND status = 'active'
+    WHERE user_id = ?
+      AND status = 'active'
+      AND is_public = 1
     ORDER BY created_at DESC
 ");
+
 $productStmt->bind_param("i", $sellerId);
 $productStmt->execute();
+
 $result = $productStmt->get_result();
 
 while ($row = $result->fetch_assoc()) {
+
     $category = $row['category'] ?? 'Uncategorized';
+
+    $viewIndex = count($productViewProducts);
+
+    // Normalized product structure shared with index.php
+    $productViewProducts[] = [
+        'id' => (int)$row['product_id'],
+
+        'sellerId' => (int)$row['user_id'],
+
+        'sellerName' =>
+            trim($seller['business_name'] ?? '') ?: 'Marketplace Seller',
+
+        'sellerProfileImage' =>
+            $seller['profile_image'] ?? '',
+
+        'title' => $row['product_name'],
+
+        'description' => $row['description'] ?? '',
+
+        'category' => $row['category'] ?? 'General',
+
+        'price' => (float)$row['selling_price'],
+
+        'old' => !empty($row['original_price'])
+            ? (float)$row['original_price']
+            : null,
+
+        'stockQuantity' => (float)($row['stock_quantity'] ?? 0),
+
+        'unit' => $row['unit'] ?? '',
+
+        'image' => $row['image_path'] ?? '',
+
+        'gallery' => []
+    ];
+
+    // Keep the index connected to its original product card.
+    $row['_view_index'] = $viewIndex;
+
     $productsByCategory[$category][] = $row;
 }
 
-function formatProductName($name) {
-  return ucwords(strtolower($name));
+$productStmt->close();
+
+
+/* ---------- FETCH PRODUCT GALLERY IMAGES ---------- */
+
+if (!empty($productViewProducts)) {
+
+  $productIds = array_column($productViewProducts, 'id');
+
+  $placeholders = implode(
+      ',',
+      array_fill(0, count($productIds), '?')
+  );
+
+  $galleryStmt = $conn->prepare("
+      SELECT product_id, image_path
+      FROM product_images
+      WHERE product_id IN ($placeholders)
+      ORDER BY is_primary DESC, display_order ASC, image_id ASC
+  ");
+
+  if ($galleryStmt) {
+
+      $types = str_repeat('i', count($productIds));
+
+      $galleryStmt->bind_param($types, ...$productIds);
+
+      $galleryStmt->execute();
+
+      $galleryResult = $galleryStmt->get_result();
+
+      $productIndexes = [];
+
+      foreach ($productViewProducts as $index => $product) {
+          $productIndexes[$product['id']] = $index;
+      }
+
+      while ($image = $galleryResult->fetch_assoc()) {
+
+          $productId = (int)$image['product_id'];
+
+          $imagePath = $image['image_path'];
+
+          if (
+              isset($productIndexes[$productId]) &&
+              !empty($imagePath)
+          ) {
+
+              $index = $productIndexes[$productId];
+
+              $productViewProducts[$index]['gallery'][] = $imagePath;
+          }
+      }
+
+      $galleryStmt->close();
+  }
 }
 
-$productStmt->close();
+
+/* ---------- ENSURE MAIN IMAGE IS INCLUDED ---------- */
+
+foreach ($productViewProducts as &$product) {
+
+  if (!empty($product['image'])) {
+
+      if (!in_array(
+          $product['image'],
+          $product['gallery'],
+          true
+      )) {
+
+          array_unshift(
+              $product['gallery'],
+              $product['image']
+          );
+      }
+
+  } elseif (!empty($product['gallery'])) {
+
+      $product['image'] = $product['gallery'][0];
+  }
+}
+
+unset($product);
+
+
+/* ---------- CONVERT PRODUCT DATA TO JSON ---------- */
+
+$productViewJsonFlags =
+  JSON_HEX_TAG |
+  JSON_HEX_APOS |
+  JSON_HEX_QUOT |
+  JSON_HEX_AMP |
+  JSON_UNESCAPED_SLASHES;
+
+$productViewProductsJson = json_encode(
+  $productViewProducts,
+  $productViewJsonFlags
+);
+
+if ($productViewProductsJson === false) {
+  $productViewProductsJson = '[]';
+}
 
 /* ---------- TRACK QR SCAN ---------- */
 if (isset($_GET['seller'])) {
@@ -1365,47 +1606,35 @@ if (isset($_GET['seller'])) {
                 
                 <div class="variables-grid">
                     <?php foreach ($items as $product): ?>
-                        <div class="variable-card"
-                            data-id="<?= $product['product_id']; ?>"
-                            data-name="<?= htmlspecialchars($product['product_name']); ?>"
-                            data-price="<?= $product['selling_price']; ?>"
-                            data-image="<?= $product['image_path']; ?>">
-
-                            <button class="add-to-cart-btn">Add&nbsp;to&nbsp;cart</button>
-
-                            <img class="variableAndSnacksImage"
-                                src="<?= htmlspecialchars($product['image_path']); ?>"
-                                alt="Product Image">
-
+                    <div class="variable-card"
+                        onclick="openProductView(<?= (int)$product['_view_index']; ?>)"
+                        data-product-index="<?= (int)$product['_view_index']; ?>"
+                        data-id="<?= (int)$product['product_id']; ?>"
+                        data-name="<?= htmlspecialchars($product['product_name'], ENT_QUOTES, 'UTF-8'); ?>"
+                        data-price="<?= (float)$product['selling_price']; ?>"
+                        data-image="<?= htmlspecialchars($product['image_path'], ENT_QUOTES, 'UTF-8'); ?>">
+                            <div class="product-image">
+                              <img class="variableAndSnacksImage"
+                                  src="<?= htmlspecialchars($product['image_path']); ?>"
+                                  alt="Product Image">
+                            </div>
                             <div class="variable-content">
                               <div class="variable-title">
-                                <?= htmlspecialchars($product['product_name']); ?>
+                                <?= htmlspecialchars($product['description']); ?>
+                              </div>
+
+                              <div class="price-row">
+                                  <div class="product-price">
+                                      KES <?= number_format($product['selling_price'], 2); ?>
+                                  </div>
                               </div>
 
                               <div class="stock 
                                 <?= ($product['stock_quantity'] > 5) ? 'in-stock' : 
                                     (($product['stock_quantity'] > 0) ? 'low-stock' : 'out-stock') ?>">
                                 <?= ($product['stock_quantity'] > 0) 
-                                    ? "In stock (<strong>{$product['stock_quantity']}</strong>)" 
+                                    ? "In stock" 
                                     : "Out of stock" ?>
-                              </div>
-
-                              <div class="price-row">
-                                  <div class="price">
-                                      KES <?= number_format($product['selling_price'], 2); ?>
-                                  </div>
-                                  <button 
-                                    class="buy-btn"
-                                    onclick="buyNow(this)"
-                                    data-id="<?= $product['product_id']; ?>"
-                                    data-name="<?= htmlspecialchars($product['product_name']); ?>"
-                                    data-price="<?= $product['selling_price']; ?>"
-                                    data-image="<?= $product['image_path']; ?>"
-                                    data-seller="<?= $sellerId; ?>"
-                                    data-seller-name="<?= htmlspecialchars($seller['business_name']); ?>"
-                                  >
-                                    Buy&nbsp;Now
-                                  </button>
                               </div>
                             </div>
                         </div>
@@ -1419,7 +1648,7 @@ if (isset($_GET['seller'])) {
         ?>
         </div>
       </div>
-      <div class="order-container">
+      <div class="order-container" id="marketOrderContainer">
 
         <!-- LEFT COLUMN -->
         <div>
@@ -1467,7 +1696,7 @@ if (isset($_GET['seller'])) {
           <br>
 
           <!-- PRODUCTS BY SELLER -->
-          <div class="card">
+          <div class="card" id="orderProductsContainer">
           </div>
 
         </div>
@@ -1520,13 +1749,311 @@ if (isset($_GET['seller'])) {
       </p>
     </footer>
   </div>
+
+  <!-- =========================================
+      MAKETHUB PROFESSIONAL PRODUCT VIEW
+  ========================================= -->
+
+  <div class="product-view-overlay" id="productView">
+
+    <div class="product-view-container">
+
+        <!-- TOP NAVIGATION -->
+        <div class="product-view-header">
+
+            <div class="view-brand">
+                Product View
+            </div>
+            <button class="header-action" onclick="toggleCartBar()">
+                <i class="fa-solid fa-cart-arrow-down"></i>
+                <span class="cart-count" id="cartCount">0</span>
+            </button>
+            <button class="view-close" onclick="closeProductView()">
+                ✕
+            </button>
+
+        </div>
+
+        <!-- BREADCRUMB -->
+        <div class="product-breadcrumb" id="productBreadcrumb">
+            Home / Products / Product
+        </div>
+
+        <!-- MAIN PRODUCT CONTENT -->
+        <div class="product-view-layout">
+
+            <!-- LEFT: PRODUCT GALLERY -->
+            <div class="product-gallery">
+
+                <div class="product-gallery-main">
+
+                    <!-- Vertical thumbnail rail (desktop) -->
+                    <div class="product-thumbnail-rail" id="productThumbnailRail">
+                        <button class="thumbnail-rail-arrow thumbnail-rail-up"
+                                id="thumbnailRailUp" type="button"
+                                onclick="scrollProductThumbnails(-1)"
+                                aria-label="Scroll thumbnails up">
+                            <i class="fa-solid fa-chevron-up"></i>
+                        </button>
+
+                        <div class="product-thumbnails" id="productThumbnails"></div>
+
+                        <button class="thumbnail-rail-arrow thumbnail-rail-down"
+                                id="thumbnailRailDown" type="button"
+                                onclick="scrollProductThumbnails(1)"
+                                aria-label="Scroll thumbnails down">
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </button>
+                    </div>
+
+                    <!-- Main image and navigation -->
+                    <div class="product-gallery-stage-wrap">
+                        <div class="product-view-image" id="productImageStage">
+                            <img id="mainProductImage" src="" alt="Product">
+                        </div>
+
+                        <button class="gallery-arrow gallery-prev"
+                                id="galleryPrev" type="button"
+                                onclick="changeProductImage(-1)"
+                                aria-label="Previous product image">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+
+                        <button class="gallery-arrow gallery-next"
+                                id="galleryNext" type="button"
+                                onclick="changeProductImage(1)"
+                                aria-label="Next product image">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+
+                    <!-- Desktop hover magnification window -->
+                    <div class="product-zoom-preview" id="productZoomPreview"
+                          aria-hidden="true"></div>
+                </div>
+
+                <div class="gallery-media-label">
+                    <span>PRODUCT MEDIA</span>
+                    <span>Photos & videos</span>
+                </div>
+
+            </div>
+
+            <!-- RIGHT: PRODUCT DETAILS -->
+            <div class="product-information">
+
+                <h1 id="viewProductTitle"></h1><!-- 
+
+                <div class="product-meta">
+
+                    <span class="view-rating">★★★★★</span>
+
+                    <span id="viewReviews">0 reviews</span>
+
+                    <span class="meta-divider"></span>
+
+                    <span id="viewSold">Available</span>
+
+                </div> -->
+
+                <div class="view-price-section">
+
+                    <div class="view-current-price" id="viewProductPrice"></div>
+
+                    <div class="view-old-price" id="viewOldPrice"></div>
+
+                    <div class="view-discount" id="viewDiscount"></div>
+
+                </div>
+
+                <!-- AVAILABILITY -->
+                <div class="view-stock">
+                    <span class="stock-indicator"></span>
+                    <span id="viewStockText">Availability subject to confirmation</span>
+                </div>
+
+                <!-- VARIATIONS -->
+                <div id="productVariants"></div>
+
+                <!-- QUANTITY -->
+                  
+                <div class="view-option-section">
+
+                    <div class="view-option-title">Quantity</div>
+
+                    <div class="quantity-calc" id="quantityCalc">
+
+                        <div class="adjust-buttons">
+
+                            <!-- WHOLE NUMBER DECREMENT -->
+                            <button
+                                type="button"
+                                class="adjust-btn minus whole-btn"
+                                data-value="-1">
+                                -1
+                            </button>
+
+                            <!-- FRACTION DECREMENT -->
+                            <button
+                                type="button"
+                                class="adjust-btn minus fraction-btn"
+                                data-value="-0.5">
+                                -½
+                            </button>
+
+                            <button
+                                type="button"
+                                class="adjust-btn minus fraction-btn"
+                                data-value="-0.25">
+                                -¼
+                            </button>
+
+                            <!-- QUANTITY INPUT -->
+                            <input
+                                type="text"
+                                id="viewQuantity"
+                                value="1"
+                                inputmode="decimal"
+                                autocomplete="off"
+                                spellcheck="false"
+                                aria-label="Product quantity">
+
+                            <!-- FRACTION INCREMENT -->
+                            <button
+                                type="button"
+                                class="adjust-btn plus fraction-btn"
+                                data-value="0.25">
+                                +¼
+                            </button>
+
+                            <button
+                                type="button"
+                                class="adjust-btn plus fraction-btn"
+                                data-value="0.5">
+                                +½
+                            </button>
+
+                            <!-- WHOLE NUMBER INCREMENT -->
+                            <button
+                                type="button"
+                                class="adjust-btn plus whole-btn"
+                                data-value="1">
+                                +1
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- TOTAL -->
+                <div class="view-total">
+                    <span>Estimated total</span>
+                    <strong id="viewTotalPrice"></strong>
+                </div>
+
+                <!-- PURCHASE BUTTONS -->
+                <div class="view-purchase-buttons">
+
+                    <button class="view-add-cart" onclick="viewAddToCart()">
+                        Add to Cart
+                    </button>
+
+                    <button class="view-buy-now" onclick="viewBuyNow()">
+                        Buy Now
+                        
+                    </button>
+
+                </div>
+
+                <!-- SELLER INFORMATION -->
+
+                <div class="product-seller-card">
+
+                    <div class="seller-avatar" id="viewSellerAvatar">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+
+                    <div class="seller-description">
+
+                        <strong id="viewSellerName">Marketplace Seller</strong>
+
+                        <span>Makethub Marketplace</span>
+
+                    </div>
+
+                    <button onclick="visitCurrentSeller()">
+                        Visit Store →
+                    </button>
+
+                </div>
+
+
+            </div>
+
+        </div>
+
+        <!-- PRODUCT INFORMATION TABS -->
+        <div class="product-extra-information">
+
+            <div class="product-info-tabs">
+
+                <button class="product-info-tab active"
+                        onclick="showProductTab('description',this)">
+                    Description
+                </button>
+
+                <button class="product-info-tab"
+                        onclick="showProductTab('specifications',this)">
+                    Specifications
+                </button>
+
+                <button class="product-info-tab"
+                        onclick="showProductTab('reviews',this)">
+                    Reviews
+                </button>
+
+            </div>
+
+            <div class="product-tab-content" id="productTabContent"></div>
+
+        </div>
+
+        <!-- RELATED PRODUCTS -->
+        <div class="related-products-section">
+
+            <div class="section-heading">
+                <h2>You may also like</h2>
+            </div>
+
+            <div class="product-grid" id="relatedProductsGrid"></div>
+
+        </div>
+    
+        <footer class="mplc-footer">
+            <p>&copy; 2025/2026, makethub.com, All Rights Reserved.</p><br>
+            <p>
+                <a href="privacy.php">Privacy Policy</a> |
+                <a href="terms.php">Terms & Conditions</a> |
+                <a href="/contact">Contact Us</a>
+            </p>
+        </footer>
+    </div>
+
+  </div>
   
   <!-- Notification container -->
   <div id="notification-container"></div>
-  
+  <script>
+    window.productViewProducts = <?= $productViewProductsJson ?>;
+  </script>
   <script src="assets/js/general.js" type="text/javascript" defer></script>
   <script src="assets/js/cart.js" type="text/javascript" defer></script>
+  <script src="assets/js/tab-system.js" type="text/javascript" defer></script>
   <script src="assets/js/marketDisplay.js" type="text/javascript" defer></script>
+  <script src="assets/js/product-view.js" defer></script>
 
   <script>
   document.querySelectorAll(".toggle").forEach(btn => {

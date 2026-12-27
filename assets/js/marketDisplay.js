@@ -3,7 +3,7 @@
 function toggleMarketDisplayVSOrder() {
   const sellerContainer = document.querySelector('.sellerProfileContainer');
   const tabsContainer   = document.querySelector('.tabs-container');
-  const orderContainer  = document.querySelector('.order-container');
+  const orderContainer  = document.getElementById('marketOrderContainer');
 
   // Cart + overlays
   const cartContainer   = document.getElementById('cart-container');
@@ -43,7 +43,7 @@ function toggleMarketDisplayVSOrder() {
 
 function goBackHandler() {
   const sellerContainer = document.querySelector('.sellerProfileContainer');
-  const orderContainer  = document.querySelector('.order-container');
+  const orderContainer  = document.getElementById('marketOrderContainer');
 
   if (!sellerContainer || !orderContainer) return;
 
@@ -67,15 +67,31 @@ function goBackHandler() {
 function buyNow(button) {
   const productId   = button.dataset.id;
   const name        = button.dataset.name;
-  const price       = parseFloat(button.dataset.price);
+  const price = Number(button.dataset.price);
+
+  if (!Number.isFinite(price) || price <= 0) {
+    console.error("Invalid product price:", button.dataset.price);
+
+    showNotification(
+        "This product has an invalid price.",
+        3000,
+        "error"
+    );
+
+    return;
+  }
   const image       = button.dataset.image;
   const sellerId    = button.dataset.seller;
   const sellerName  = button.dataset.sellerName;
 
   toggleMarketDisplayVSOrder();
 
-  const card = document.querySelectorAll(".card")[1];
-  if (!card) return;
+  const card = document.getElementById("orderProductsContainer");
+
+  if (!card) {
+    console.error("Order products container was not found.");
+    return;
+  }
 
   // Format price with commas and 2 decimals
   const formattedPrice = price.toLocaleString('en-US', {
@@ -181,7 +197,9 @@ function placeOrder() {
   payButton.disabled = true;
   payButton.innerHTML = `<span class="btn-spinner"></span> Processing...`;
 
-  const products = document.querySelectorAll(".order-container .product");
+  const products = document.querySelectorAll(
+    "#marketOrderContainer .product"
+  );
 
   if (products.length === 0) {
     showNotification(`<i class="fa-solid fa-triangle-exclamation"></i> No products selected!`, 3000, "warning");
@@ -197,11 +215,18 @@ function placeOrder() {
       const product_id = productEl.dataset.product;
       const seller_id  = productEl.dataset.seller;
       const quantity   = parseInt(productEl.querySelector(".qty-number").textContent);
-      const price      = parseFloat(productEl.dataset.price);
+      const price = Number(productEl.dataset.price);
 
-      if (!product_id || !seller_id || quantity < 1) {
-          hasError = true;
-          return; // ⚠️ this only exits loop, not function
+      if (
+        !product_id ||
+        !seller_id ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        !Number.isFinite(price) ||
+        price <= 0
+      ) {
+        hasError = true;
+        return;
       }
 
       totalAmount += price * quantity;
@@ -389,7 +414,9 @@ function updateOrderSummary() {
 
 // ===== Update Cart summary =====
 function updateCheckoutSummary() {
-  const products = document.querySelectorAll("#dynamicOrderBox .product");
+  const products = document.querySelectorAll(
+    "#marketOrderContainer .product"
+  );
   let grandTotal = 0, totalItems = 0;
 
   products.forEach(product => {
@@ -453,7 +480,18 @@ function proceedFromCart() {
       let sellerProductsContent = "";
 
       sellerGroup.items.forEach(product => {
-        const price = parseFloat(product.price) || 0;
+      const price = Number(product.price);
+      const quantity = Number(product.quantity);
+
+      if (
+        !Number.isFinite(price) ||
+        price <= 0 ||
+        !Number.isInteger(quantity) ||
+        quantity <= 0
+      ) {
+        console.error("Invalid cart item:", product);
+        return;
+      }
         grandTotal += price * product.quantity;
         totalItems += product.quantity;
 
@@ -495,7 +533,13 @@ function proceedFromCart() {
     }
 
     // Update the order card
-    const card = document.querySelectorAll(".card")[1];
+    const card = document.getElementById("orderProductsContainer");
+
+    if (!card) {
+      console.error("Order products container was not found.");
+      return;
+    }
+
     if (card) {
       card.innerHTML = `
         <div class="card-title">

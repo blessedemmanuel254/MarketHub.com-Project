@@ -2510,6 +2510,8 @@ $productShape = trim(
 
 // Initialize image-related values
 $filePath = null;
+$source = null;
+$canvas = null;
 $imgHash = null;
 $imgPhash = null;
 
@@ -2837,7 +2839,7 @@ if ($width < 400 || $height < 400) {
 
 /* ---------- LOAD + CORRECT IMAGE ORIENTATION ---------- */
 
-if ($newImageUploaded && empty($error)) {
+if ($representation === 'image' && empty($error)) {
 
   switch ($mime) {
 
@@ -2891,6 +2893,16 @@ if ($newImageUploaded && empty($error)) {
           $error = "Unsupported image format.";
           break;
   }
+}
+
+/* ---------- VERIFY IMAGE WAS LOADED ---------- */
+
+if (
+    $representation === 'image' &&
+    empty($error) &&
+    !($source instanceof GdImage)
+) {
+    $error = "Unable to load the uploaded image. Please try another image.";
 }
 
 
@@ -3007,9 +3019,11 @@ $stmt->close();
 if (empty($error) && $representation === 'image') {
 
 $stmt = $conn->prepare("
-SELECT image_phash
-FROM productservicesrentals
-WHERE user_id = ?
+    SELECT image_phash
+    FROM productservicesrentals
+    WHERE user_id = ?
+      AND image_phash IS NOT NULL
+      AND image_phash <> ''
 ");
 
 $stmt->bind_param("i",$user_id);
@@ -3018,13 +3032,23 @@ $result = $stmt->get_result();
 
 while ($row = $result->fetch_assoc()) {
 
-$distance = levenshtein($imgPhash,$row['image_phash']);
+    // Skip products without a valid perceptual hash
+    if (
+        empty($row['image_phash']) ||
+        empty($imgPhash)
+    ) {
+        continue;
+    }
 
-if ($distance <= 5) {
-$error = "A visually similar image already exists.";
-break;
-}
+    $distance = levenshtein(
+        (string) $imgPhash,
+        (string) $row['image_phash']
+    );
 
+    if ($distance <= 5) {
+        $error = "A visually similar image already exists.";
+        break;
+    }
 }
 
 $stmt->close();
