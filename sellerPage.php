@@ -3923,12 +3923,23 @@ if ($width < 400 || $height < 400) {
 /* ---------- LOAD + CORRECT IMAGE ORIENTATION ---------- */
 
 if (
-  empty($error) &&
-  isset($_FILES['photo']) &&
-  $_FILES['photo']['error'] == 0
+    empty($error) &&
+    !$isPublic &&
+    isset($_FILES['photo']) &&
+    $_FILES['photo']['error'] === UPLOAD_ERR_OK &&
+    !empty($_FILES['photo']['tmp_name'])
 ) {
 
-  switch ($mime) {
+    // Always establish MIME type before using it.
+    $fileTmp = $_FILES['photo']['tmp_name'];
+
+    $mime = mime_content_type($fileTmp);
+
+    if ($mime === false) {
+        $error = "Unable to identify image format.";
+    } else {
+
+        switch ($mime) {
 
       case 'image/jpeg':
 
@@ -3968,22 +3979,22 @@ if (
 
       case 'image/webp':
 
-          $source =
-              imagecreatefromwebp($fileTmp);
+        $source =
+            imagecreatefromwebp($fileTmp);
 
-          if (!$source) {
-              $error = "Unable to process WebP image.";
-              break;
-          }
+        if (!$source) {
+            $error = "Unable to process WebP image.";
+            break;
+        }
 
-          break;
+        break;
 
+        default:
 
-      default:
-
-          $error = "Unsupported image format.";
-          break;
-  }
+        $error = "Unsupported image format.";
+        break;
+    }
+    }
 }
 
 

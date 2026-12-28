@@ -131,11 +131,33 @@ document.addEventListener("click", function(e){
 
   let message = "";
 
-  if(action === "suspend") message = "Suspend this user?";
-  if(action === "restore") message = "Restore this user?";
-  if(action === "activate") message = "Activate this agent?";
-  if(action === "deactivate") message = "Deactivate this agent?";
-  if(action === "delete") message = "Delete this user permanently?";
+  if(action === "suspend") {
+    message = "Suspend this user?";
+  }
+
+  if(action === "restore") {
+    message = "Restore this user?";
+  }
+
+  if(action === "activate") {
+    message = "Activate this agent?";
+  }
+
+  if(action === "deactivate") {
+    message = "Deactivate this agent?";
+  }
+
+  if(action === "delete") {
+    message = "Delete this user permanently?";
+  }
+
+  if(action === "recharge") {
+    message = "Recharge this seller's store battery for another 28 days?";
+  }
+
+  if(action === "discharge") {
+    message = "Discharge this seller's store battery? Their store battery will expire immediately.";
+  }
 
   let title = "Confirm Action";
 
@@ -177,7 +199,8 @@ showPopup(title, message, () => {
 }
 
 const row = btn.closest("tr");
-const badge = row.querySelector(".badge");
+const badges = row.querySelectorAll(".badge");
+const badge = badges[1]; // Second badge is subscription status
 const actionsCell = row.querySelector(".actions div");
 
 /* ===== UPDATE ECONOMIC + SUB AGENTS ===== */
@@ -233,6 +256,56 @@ badge.className="badge verified";
 if(action === "deactivate"){
 badge.textContent="Unverified";
 badge.className="badge unverified";
+}
+
+/* ===== SELLER BATTERY ACTIONS ===== */
+
+if (action === "recharge" || action === "discharge") {
+
+  // Update seller battery status badge
+  if (badge) {
+
+      if (action === "recharge") {
+          badge.textContent = "Active";
+          badge.className = "badge active";
+      } else {
+          badge.textContent = "Expired";
+          badge.className = "badge expired";
+      }
+
+  }
+
+  // Find the dedicated battery button wrapper
+  const batteryButton = row.querySelector(".battery-action-btn");
+
+  if (batteryButton) {
+
+      if (action === "recharge") {
+
+          // Battery now has power: show Discharge
+          batteryButton.innerHTML = `
+              <button class="btn-discharge action-btn"
+                  data-action="discharge"
+                  data-user-id="${actionsUserId}">
+                  <i class="fa-solid fa-toggle-off"></i> Discharge
+              </button>
+          `;
+
+      } else {
+
+          // Battery is empty: show Recharge
+          batteryButton.innerHTML = `
+              <button class="btn-recharge action-btn"
+                  data-action="recharge"
+                  data-user-id="${actionsUserId}">
+                  <i class="fa-solid fa-toggle-on"></i> Recharge
+              </button>
+          `;
+
+      }
+
+  }
+
 }
 
 

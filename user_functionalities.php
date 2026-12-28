@@ -57,6 +57,39 @@ elseif ($action === "delete") {
     $stmt = $conn->prepare("DELETE FROM users WHERE user_id=?");
 }
 
+/* =========================
+   SELLER BATTERY RECHARGE
+========================= */
+
+elseif ($action === "recharge") {
+
+    $stmt = $conn->prepare("
+        UPDATE users
+        SET
+            subscription_started_at = NOW(),
+            subscription_expires_at = DATE_ADD(NOW(), INTERVAL 28 DAY),
+            subscription_status = 'active'
+        WHERE user_id = ?
+        AND account_type = 'seller'
+    ");
+}
+
+/* =========================
+   SELLER BATTERY DISCHARGE
+========================= */
+
+elseif ($action === "discharge") {
+
+    $stmt = $conn->prepare("
+        UPDATE users
+        SET
+            subscription_expires_at = DATE_SUB(NOW(), INTERVAL 1 DAY),
+            subscription_status = 'expired'
+        WHERE user_id = ?
+        AND account_type = 'seller'
+    ");
+}
+
 elseif ($action === "activate") {
 
     /* -----------------------------

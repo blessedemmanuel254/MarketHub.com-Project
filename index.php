@@ -7,6 +7,70 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 ob_start();
 
+/* =========================================================
+   BUYER DELIVERY DETAILS
+========================================================= */
+
+$isLoggedIn = isset($_SESSION['user_id']);
+$userId = $isLoggedIn ? (int)$_SESSION['user_id'] : null;
+
+$user = [
+    'full_name' => '',
+    'phone'     => '',
+    'address'   => '',
+    'ward'      => 'Not set',
+    'county'    => 'Not set'
+];
+
+$formattedName = 'Not Provided';
+$decodedPhone = 'No Phone';
+
+if ($isLoggedIn) {
+
+    $stmt = $conn->prepare("
+        SELECT
+            u.full_name,
+            u.phone,
+            u.address,
+            w.name AS ward,
+            c.name AS county
+
+        FROM users u
+
+        LEFT JOIN locations w
+            ON u.location_id = w.location_id
+            AND w.type = 'ward'
+
+        LEFT JOIN locations c
+            ON w.parent_id = c.location_id
+            AND c.type = 'county'
+
+        WHERE u.user_id = ?
+        LIMIT 1
+    ");
+
+    $stmt->bind_param("i", $userId);
+    $stmt->execute();
+
+    $result = $stmt->get_result();
+    $fetchedUser = $result->fetch_assoc();
+
+    if ($fetchedUser) {
+
+        $user = array_merge($user, $fetchedUser);
+
+        $formattedName = !empty($user['full_name'])
+            ? ucwords(strtolower($user['full_name']))
+            : 'Not Provided';
+
+        $decodedPhone = !empty($user['phone'])
+            ? (base64_decode($user['phone'], true) ?: 'No Phone')
+            : 'No Phone';
+    }
+
+    $stmt->close();
+}
+
 $databaseProducts = [];
 $databaseSellers = [];
 
@@ -500,6 +564,96 @@ if ($databaseSellersJson === false) {
 
 </main>
 
+<div class="order-container" id="marketOrderContainer">
+
+    <!-- LEFT COLUMN -->
+    <div>
+    <!-- Shipping -->
+    <div class="card">
+    <div class="card-title">
+        Delivery Details
+
+        <?php if ($isLoggedIn): ?>
+        <a href="userProfile.php" class="update-btn">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Update
+        </a>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($isLoggedIn): ?>
+
+        <div class="address-name">
+        <?= htmlspecialchars($formattedName) ?>:
+        </div>
+
+        <div class="address-text">
+        From <?= htmlspecialchars($user['address'] ?? '') ?>,
+        <?= htmlspecialchars($user['ward'] ?? '') ?> ward in
+        <?= htmlspecialchars($user['county'] ?? '') ?><br>
+        Contact: <?= htmlspecialchars($decodedPhone) ?>
+        </div>
+
+    <?php else: ?>
+
+        <div class="address-text" style="padding: 12px 0;">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        You are not logged in. Please
+        <a href="/index" style="color:#0f0f0f; font-weight:600;">
+            log in
+        </a>
+        to view or set delivery details!
+        </div>
+
+    <?php endif; ?>
+    </div>                 
+
+    <br>
+    
+    <br>
+
+    <!-- PRODUCTS BY SELLER -->
+    <div class="card" id="orderProductsContainer"></div>
+
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div>
+    <div class="card">
+        <div class="card-title">Payment Summary</div>
+
+        <div class="summary-row">
+        <span>Items Total</span>
+        <span id="itemsTotal">KES 0.00</span>
+        </div>
+
+        <div class="summary-row">
+        <span>Delivery Fees</span>
+        <span>0</span>
+        </div>
+
+        <div class="summary-row">
+        <span>Promotions</span>
+        <span>0</span>
+        </div>
+
+        <div class="summary-row">
+        <span>Makethub Points</span>
+        <span>0</span>
+        </div>
+
+        <div class="summary-row total">
+        <span>Total</span>
+        <span id="finalTotal">KES 0.00</span>
+        </div>
+
+        <button id="payButton" class="place-order" onclick="placeOrder()">
+        Pay KES 0.00
+        </button>
+    </div>
+    </div>
+
+</div>
+
 <!-- MOBILE BOTTOM NAVIGATION -->
 <nav class="bottom-nav">
     <div class="bottom-nav-inner">
@@ -820,97 +974,6 @@ if ($databaseSellersJson === false) {
             <div class="product-grid" id="relatedProductsGrid"></div>
 
         </div>
-
-      <div class="order-container" id="marketOrderContainer">
-
-        <!-- LEFT COLUMN -->
-        <div>
-        <!-- Shipping -->
-        <div class="card">
-          <div class="card-title">
-            Delivery Details
-
-            <?php if ($isLoggedIn): ?>
-              <a href="userProfile.php" class="update-btn">
-                <i class="fa-solid fa-cloud-arrow-up"></i> Update
-              </a>
-            <?php endif; ?>
-          </div>
-
-          <?php if ($isLoggedIn): ?>
-
-            <div class="address-name">
-              <?= htmlspecialchars($formattedName) ?>:
-            </div>
-
-            <div class="address-text">
-              From <?= htmlspecialchars($user['address'] ?? '') ?>,
-              <?= htmlspecialchars($user['ward'] ?? '') ?> ward in
-              <?= htmlspecialchars($user['county'] ?? '') ?><br>
-              Contact: <?= htmlspecialchars($decodedPhone) ?>
-            </div>
-
-          <?php else: ?>
-
-            <div class="address-text" style="padding: 12px 0;">
-              <i class="fa-solid fa-triangle-exclamation"></i>
-              You are not logged in. Please
-              <a href="/index" style="color:#0f0f0f; font-weight:600;">
-                log in
-              </a>
-              to view or set delivery details!
-            </div>
-
-          <?php endif; ?>
-        </div>                 
-
-          <br>
-          
-          <br>
-
-          <!-- PRODUCTS BY SELLER -->
-          <div class="card" id="orderProductsContainer"></div>
-
-        </div>
-
-        <!-- RIGHT COLUMN -->
-        <div>
-          <div class="card">
-            <div class="card-title">Payment Summary</div>
-
-            <div class="summary-row">
-              <span>Items Total</span>
-              <span id="itemsTotal">KES 0.00</span>
-            </div>
-
-            <div class="summary-row">
-              <span>Delivery Fees</span>
-              <span>0</span>
-            </div>
-
-            <div class="summary-row">
-              <span>Promotions</span>
-              <span>0</span>
-            </div>
-
-            <div class="summary-row">
-              <span>Makethub Points</span>
-              <span>0</span>
-            </div>
-
-            <div class="summary-row total">
-              <span>Total</span>
-              <span id="finalTotal">KES 0.00</span>
-            </div>
-
-            <button id="payButton" class="place-order" onclick="placeOrder()">
-              Pay KES 0.00
-            </button>
-          </div>
-        </div>
-
-      </div>
-    
         <footer class="mplc-footer">
             <p>&copy; 2025/2026, makethub.com, All Rights Reserved.</p><br>
             <p>
@@ -921,12 +984,15 @@ if ($databaseSellersJson === false) {
         </footer>
     </div>
 
+  <!-- Notification container -->
+  <div id="notification-container"></div>
+
 </div>
 
   <script src="assets/js/general.js" type="text/javascript" defer></script>
+  <script src="assets/js/product-view.js" defer></script>
   <script src="assets/js/cart.js" type="text/javascript" defer></script>
   <script src="assets/js/marketDisplay.js" type="text/javascript" defer></script>
-  <script src="assets/js/product-view.js" defer></script>
 <script>
 
 /* =========================================================

@@ -704,7 +704,6 @@ body .subGOverlay {
 }
 
 .containerAdmin .admin-tab-panel .table-wrapper .filter-bar {
-  background-color: #0f0f0f;
   margin: 10px 0;
   display: flex;
   gap: 10px;
@@ -1991,7 +1990,7 @@ main#sellerMain .search-box.search-box-mobile, main#sellerMain .search-box.searc
 }
 
 .admin-tab-content .cards .card:hover {
-  box-shadow: 0 4px 8px hsla(0, 100%, 62%, 0.443);
+  box-shadow: 0 4px 8px rgba(9, 128, 0, 0.5);
 
 }
 
@@ -2122,6 +2121,10 @@ main#sellerMain .search-box.search-box-mobile, main#sellerMain .search-box.searc
 
 .table-wrapper table thead tr th.actions {
   text-align: center;
+}
+
+.table-wrapper table thead tr th.actions .battery-action-btn {
+  max-width: fit-content;
 }
 
 .table-wrapper table tbody tr td {
@@ -2275,15 +2278,15 @@ main#sellerMain .search-box.search-box-mobile, main#sellerMain .search-box.searc
 .table-wrapper table tbody tr td .delivered, .table-wrapper table tbody tr td .approved, .cards .order-card .card-row .delivered { background:#e7f6ec; color:#088000; }
 .table-wrapper table tbody tr td .shipped, .cards .order-card .card-row .shipped { background:#e8f0fe; color:#1a4fd8; }
 .table-wrapper table tbody tr td .processing, .cards .order-card .card-row .processing { background:#eee; }
-.table-wrapper table tbody tr td .verified,  .table-wrapper table tbody tr td.actions button.btn-activate {background-color: #3c9636; color: #ffffff; border-radius: 15px;}
-.table-wrapper table tbody tr td.actions button.btn-activate {
+.table-wrapper table tbody tr td .verified,  .table-wrapper table tbody tr td.actions button.btn-activate, .table-wrapper table tbody tr td.actions button.btn-recharge {background-color: #3c9636; color: #ffffff; border-radius: 15px;}
+.table-wrapper table tbody tr td.actions button.btn-activate, .table-wrapper table tbody tr td.actions button.btn-recharge  {
   border-radius: 4px;
   background-color: #088000;
 }
 .table-wrapper table tbody tr td .unverified {background-color: #ff3b3b; color: #ffffff; border-radius: 15px;}
 .table-wrapper table tbody tr td span.suspendedSpan {background-color: #89888834; color: #898888; border-radius: 15px;}
 .table-wrapper table tbody tr td span.pendingDocs {background-color: #fff3cd; color: #856404; border-radius: 15px;}
-.table-wrapper table tbody tr td.actions button.btn-deactivate {
+.table-wrapper table tbody tr td.actions button.btn-deactivate, .table-wrapper table tbody tr td.actions button.btn-discharge {
   background-color: #d3b55b;
 }
 .table-wrapper table tbody tr td .suspended, .container main.buyerMain .agentHeader p.status span.suspended {background-color: #89888834; color: #898888;}
@@ -2309,7 +2312,7 @@ main#sellerMain .search-box.search-box-mobile, main#sellerMain .search-box.searc
 .table-wrapper table tbody tr td.actions button.btn-view, .cards .order-card .card-actions button.btn-view { background:#dedede; color:#0f0f0f; }
 .table-wrapper table tbody tr td.actions button.btn-copy-link { background:#8988888c; color:#0f0f0f; }
 .table-wrapper table tbody tr td.actions button.btn-track, .cards .order-card .card-actions button.btn-track { background:#ddd; }
-.table-wrapper table tbody tr td.actions button.btn-copy-link, .table-wrapper table tbody tr td.actions button.btn-activate, .table-wrapper table tbody tr td.actions button.btn-deactivate {
+.table-wrapper table tbody tr td.actions button.btn-copy-link, .table-wrapper table tbody tr td.actions button.btn-activate, .table-wrapper table tbody tr td.actions button.btn-recharge, .table-wrapper table tbody tr td.actions button.btn-deactivate, .table-wrapper table tbody tr td.actions button.btn-discharge {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -2341,7 +2344,7 @@ main#sellerMain .search-box.search-box-mobile, main#sellerMain .search-box.searc
 }
 
 .table-wrapper table tbody tr td.actions button.btn-ship {
-  display: none;
+  display: flex;
 }
 
 .table-wrapper table tbody tr td.comm-cell {
@@ -5881,10 +5884,6 @@ opacity: .875;
 /* ===========================================
 ADMIN DASHBOARD
 ============================================ */
-body#adminBody {
-  background-color: #0f0f0f;
-
-}
 
 body .confirmation-popup {
   position: fixed;
@@ -5941,10 +5940,6 @@ body .confirmation-popup .popup-actions button:hover {
   opacity: .875;
 }
 
-.containerAdmin {
-  background-color: #0f0f0f;
-}
-
 .containerAdmin section {
   display: flex;
   gap: 10px;
@@ -5959,7 +5954,7 @@ body .confirmation-popup .popup-actions button:hover {
 .containerAdmin section h1 {
   font-size: 18px;
   text-align: left;
-  color: #ffffff;
+  color: #0f0f0f;
 }
 
 .containerAdmin section h1 span {
@@ -5983,14 +5978,13 @@ body .confirmation-popup .popup-actions button:hover {
 
 .containerAdmin section .admin-rhs .notfy-wrapper i {
   font-size: 25px;
-  color: #dedede;
+  color: #0f0f0f;
 }
 
 .containerAdmin section .admin-rhs .notfy-wrapper span {
   position: absolute;
   top: 15%;
   right: -10px;
-  background-color: #088000;
 }
 
 .containerAdmin section .admin-profile {
@@ -6001,7 +5995,7 @@ body .confirmation-popup .popup-actions button:hover {
 
 .containerAdmin section .admin-profile p {
   font-weight: bold;
-  color: #ffffff;
+  color: #0f0f0f;
 }
 
 .containerAdmin section .admin-profile img {
@@ -6055,7 +6049,7 @@ body .confirmation-popup .popup-actions button:hover {
   justify-content: space-between;
   align-items: center;
   padding: 10px;
-  box-shadow: 0 4px 8px rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
   padding: 20px 10px;
   width: 100%;
 
@@ -6063,7 +6057,7 @@ body .confirmation-popup .popup-actions button:hover {
 
 .containerAdmin main.adminMain .admin-tab-panel nav p {
   font-size: 16px;
-  color: #ffffff;
+  color: #0f0f0f;
 }
 
 .containerAdmin main.adminMain .admin-tab-panel nav ul {
@@ -6088,7 +6082,7 @@ body .confirmation-popup .popup-actions button:hover {
   font-weight: bold;
   text-align: left;
   padding: 10px 10px;
-  color: #ffffff;
+  color: #0f0f0f;
 }
 
 .containerAdmin main.adminMain .admin-tab-panel h2 {
@@ -6234,8 +6228,8 @@ body .confirmation-popup .popup-actions button:hover {
   width: calc(100% - 40px); /* side breathing space */
   max-width: 1299px;
 
-  background-color: #0f0f0f;
-  color: #ffffff;
+  background-color: #ffffff;
+  color: #0f0f0f;
 
   display: flex;
   flex-direction: column;
@@ -6295,7 +6289,7 @@ body .confirmation-popup .popup-actions button:hover {
   gap: 10px;
   justify-content: space-between;
   align-items: center;
-  color: #ffffff;
+  color: #0f0f0f;
 }
 
 .containerAdmin .navigation-bar h4 i {
@@ -6315,7 +6309,7 @@ body .confirmation-popup .popup-actions button:hover {
 .containerAdmin .navigation-bar nav a.nav-link, .containerAdmin .navigation-bar nav a.nav-link-admin-logout {
   text-decoration: none;
   font-size: 12px;
-  color: #ffffff;
+  color: #0f0f0f;
 
   display: flex;
   flex-direction: column;
@@ -6328,7 +6322,7 @@ body .confirmation-popup .popup-actions button:hover {
   border-radius: 12px;
 
   border: 1px solid #8988881f;
-  background: linear-gradient(145deg, #141414, #0b0b0b);
+  background: #ffffff;
 
   transition:
     transform 0.3s ease,
@@ -6432,7 +6426,7 @@ body .confirmation-popup .popup-actions button:hover {
 /* Search input */
 .dataTables_wrapper .dataTables_filter input {
   padding: 6px 12px;
-  border: 1px solid #898888;
+  border: 1px solid #dedede;
   border-radius: 4px;
   outline: none;
   transition: all 0.2s ease-in-out;
@@ -6960,6 +6954,10 @@ AGENTS' PRODUCTS CSS
   gap: 10px;
   padding: 8px 0;
   margin-bottom: 10px;
+}
+
+.order-container .card .card-title {
+  justify-content: start;
 }
 
 .container main#sellerMain .sales-wrapper .offer-container form.cardFSales p.emptyListP i {

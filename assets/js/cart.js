@@ -4,7 +4,7 @@
 
 /* ---------- GLOBAL ELEMENTS ---------- */
 const cartItemsContainer = document.getElementById("cartItems");
-const cartCountEl = document.querySelector(".cart-count");
+const cartCountEl = document.querySelectorAll(".cart-count");
 const subtotalEl = document.getElementById("subtotal");
 const totalEl = document.getElementById("total");
 const emptyMsg = document.getElementById("emptyCartMessage");
@@ -44,21 +44,23 @@ function updateTotals() {
 
 /* ---------- UPDATE CART COUNT ---------- */
 function updateCartCount() {
-  if (!cartItemsContainer || !cartCountEl) return;
+  const cartCountElements = document.querySelectorAll(".cart-count");
+
   let count = 0;
 
-  document.querySelectorAll(".cart-item").forEach(item => {
-    count += Number(item.querySelector(".qty-number").textContent);
+  document.querySelectorAll("#cartItems .cart-item").forEach(item => {
+      const qtyElement = item.querySelector(".qty-number");
+
+      if (qtyElement) {
+          count += Number(qtyElement.textContent) || 0;
+      }
   });
 
-  if (!cartCountEl) return;
+  const displayCount = count > 9 ? "9+" : count;
 
-  // ✅ Show 9+ if more than 9 items
-  if (count > 9) {
-    cartCountEl.textContent = "9+";
-  } else {
-    cartCountEl.textContent = count;
-  }
+  cartCountElements.forEach(element => {
+      element.textContent = displayCount;
+  });
 }
 
 /* ---------- ADD TO CART ---------- */
@@ -195,7 +197,7 @@ function loadCart() {
       const qtyDisplay = item.querySelector(".qty-number");
 
       function syncMinusState() {
-        if (parseInt(qtyDisplay.textContent) <= 1) {
+        if (parseFloat(qtyDisplay.textContent) <= 0.25) {
           minusBtn.classList.add("disabled");
           minusBtn.disabled = true;
         } else {

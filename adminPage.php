@@ -356,13 +356,23 @@ $commissionQuery = $conn->query("
 $commissionData = $commissionQuery->fetch_assoc();
 $totalCommissions = $commissionData['total_commissions'] ?? 0;
 
-
 // Fetch sellers
 $sellerQuery = $conn->query("
-  SELECT 
-  user_id, full_name, username, email, phone, profile_image, is_verified, subscription_status, created_at, updated_at
+  SELECT
+    user_id,
+    full_name,
+    username,
+    email,
+    phone,
+    profile_image,
+    is_verified,
+    subscription_status,
+    subscription_started_at,
+    subscription_expires_at,
+    created_at,
+    updated_at
   FROM users
-  WHERE account_type='seller'
+  WHERE account_type = 'seller'
   ORDER BY user_id DESC
 ");
 
@@ -370,14 +380,18 @@ $sellers = [];
 $verifiedCount = 0;
 
 while ($row = $sellerQuery->fetch_assoc()) {
-    $sellers[] = $row;
-    if ($row['is_verified'] == 1) $verifiedCount++;
+  $sellers[] = $row;
+
+  if ($row['is_verified'] == 1) {
+      $verifiedCount++;
+  }
 }
 
 $totalSellers = $userData['total_sellers'] ?? count($sellers);
 
 // Get product counts for all sellers
 $productCounts = [];
+
 $productQuery = $conn->query("
   SELECT user_id, COUNT(DISTINCT product_name) AS product_count
   FROM productservicesrentals
@@ -2174,6 +2188,37 @@ $marginPercent = $gmv > 0 ? round(($platformBalance / $gmv) * 100) : 0;
                       <i class="fa-solid fa-ban"></i></button>
 
                       <?php endif; ?>
+                      <?php
+                      $hasBatteryPower = (
+                          !empty($seller['subscription_expires_at']) &&
+                          strtotime($seller['subscription_expires_at']) > time()
+                      );
+                      ?>
+
+                      <div class="battery-action-btn">
+
+                          <?php if ($hasBatteryPower): ?>
+
+                              <button type="button"
+                                  class="btn-discharge action-btn"
+                                  data-action="discharge"
+                                  data-user-id="<?= (int)$seller['user_id'] ?>">
+                                  <i class="fa-solid fa-toggle-off"></i> Discharge
+                              </button>
+
+                          <?php else: ?>
+
+                              <button type="button"
+                                  class="btn-recharge action-btn"
+                                  data-action="recharge"
+                                  data-user-id="<?= (int)$seller['user_id'] ?>">
+                                  <i class="fa-solid fa-toggle-on"></i> Recharge
+                              </button>
+
+                          <?php endif; ?>
+
+                      </div>
+
 
                       <button class="btn-delete action-btn"
                       data-action="delete"
@@ -2287,7 +2332,7 @@ $marginPercent = $gmv > 0 ? round(($platformBalance / $gmv) * 100) : 0;
                   $maskedEmail = maskEmail($email);
 
                   ?>
-                  <tr data-status="<?= $buyer['status'] ?>">
+                  <tr data-status="<?= $buyer['subscription_status'] ?>">
                       <td><?= $i++ ?>.</td>
                       <td>
 
@@ -2302,7 +2347,7 @@ $marginPercent = $gmv > 0 ? round(($platformBalance / $gmv) * 100) : 0;
                       <td><?= $buyer['orders_count'] ?: 0 ?></td>
                       <td>KES <?= number_format($buyer['total_spend'] ?: 0) ?></td>
                       <td>
-                        <span class="badge <?= strtolower($buyer['status']) ?>"><?= htmlspecialchars($buyer['status']) ?></span>
+                        <span class="badge <?= strtolower($buyer['subscription_status']) ?>"><?= htmlspecialchars($buyer['subscription_status']) ?></span>
                       </td>
                       <td class="actions">
                         <div>
@@ -2312,7 +2357,7 @@ $marginPercent = $gmv > 0 ? round(($platformBalance / $gmv) * 100) : 0;
                           data-tab="edit-forms" onclick="editRecord('buyer', <?= (int)$buyer['user_id'] ?>)">
                           <i class="fa-solid fa-pen"></i>
                           </button>
-                          <?php if ($buyer['status'] === 'suspended'): ?>
+                          <?php if ($buyer['subscription_status'] === 'suspended'): ?>
 
                           <button class="btn-restore action-btn"
                           data-action="restore"
@@ -2454,7 +2499,7 @@ $marginPercent = $gmv > 0 ? round(($platformBalance / $gmv) * 100) : 0;
                 $maskedPhone = maskPhone($phone);
             ?>
 
-            <tr data-status="<?= htmlspecialchars($owner['status']) ?>">
+            <tr data-status="<?= htmlspecialchars($owner['subscription_status']) ?>">
                 <td><?= $count++ ?>.</td>
 
                 <td>
@@ -2492,7 +2537,7 @@ $marginPercent = $gmv > 0 ? round(($platformBalance / $gmv) * 100) : 0;
                     data-tab="edit-forms" onclick="editRecord('owner', <?= (int)$owner['user_id'] ?>)">
                     <i class="fa-solid fa-pen"></i>
                     </button>
-                    <?php if ($owner['status'] === 'suspended'): ?>
+                    <?php if ($owner['subscription_status'] === 'suspended'): ?>
 
                     <button class="btn-restore action-btn"
                     data-action="restore"
@@ -2628,7 +2673,7 @@ $marginPercent = $gmv > 0 ? round(($platformBalance / $gmv) * 100) : 0;
               $name = safe($row['full_name']);
               $phoneRaw = decodePhone($row['phone']);
               $phone = maskPhone($phoneRaw);
-              $accountType = ucfirst(str_replace('_', ' ', $row['account_type']));
+              $accountType = ucfirst(str_replace('_', ' ', $row['account_type'] ?? 'Unknown'));
               $amount = number_format($row['amount']);
               $fee = number_format($row['fee']);
               $method = ucfirst($row['method']);
@@ -3463,7 +3508,12 @@ $marginPercent = $gmv > 0 ? round(($platformBalance / $gmv) * 100) : 0;
 
     </main>
     <footer>
-      <p>&copy; 2025/2026, Market Hub.com, All Rights reserved.</p>
+      <p>&copy; 2025/2026, Makethub.shop, All Rights Reserved.</p><br>
+      <p>
+        <a href="privacy.php">Privacy Policy</a> |
+        <a href="terms.php">Terms & Conditions</a> |
+        <a href="contact.php">Contact Us</a>
+      </p>
     </footer>
   </div>
   <script src="assets/js/general.js" type="text/javascript" defer></script>

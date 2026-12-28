@@ -13,7 +13,7 @@ mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 /* ---------- SESSION SECURITY ---------- */
 $isLoggedIn = isset($_SESSION['user_id']);
-$userId = $isLoggedIn ? $_SESSION['user_id'] : null;
+$userId = $isLoggedIn ? (int)$_SESSION['user_id'] : null;
 
 /* ---------- FETCH BUYER DELIVERY DETAILS ---------- */
 $stmt = $conn->prepare("
@@ -61,72 +61,132 @@ $ward   = $user['ward']   ?? 'Not set';
 $county = $user['county'] ?? 'Not set';
 
 /* ---------- HANDLE FOLLOW / UNFOLLOW AJAX ---------- */
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'toggle_follow') {
+if (
+  $_SERVER['REQUEST_METHOD'] === 'POST' &&
+  isset($_POST['action']) &&
+  $_POST['action'] === 'toggle_follow'
+) {
 
-    if (!$isLoggedIn) {
+  header('Content-Type: application/json; charset=utf-8');
+
+  if (!$isLoggedIn) {
       echo json_encode([
-        'success' => false,
-        'error' => 'Login Required',
-        'redirect' => 'login.php?redirect=' . urlencode($_SERVER['REQUEST_URI'])
+          'success' => false,
+          'error' => 'Login Required',
+          'redirect' => 'login.php?redirect=' .
+              urlencode($_SERVER['REQUEST_URI'])
       ]);
       exit();
-    }
+  }
 
-    $followerId = $_SESSION['user_id'];
-    $followedId = (int)($_POST['seller_id'] ?? 0);
+  // ALWAYS convert both IDs to integers
+  $followerId = (int)$_SESSION['user_id'];
+  $followedId = (int)($_POST['seller_id'] ?? 0);
 
-    if ($followedId <= 0 || $followedId === $followerId) {
-        echo json_encode(['success' => false, 'error' => 'Invalid request']);
-        exit();
-    }
+  // Prevent invalid IDs and self-following
+  if (
+      $followerId <= 0 ||
+      $followedId <= 0 ||
+      $followerId === $followedId
+  ) {
+      echo json_encode([
+          'success' => false,
+          'error' => 'You cannot follow your own account!'
+      ]);
+      exit();
+  }
 
-    /* Check if already following */
-    $check = $conn->prepare(
-      "SELECT 1 FROM user_followers WHERE follower_id = ? AND followed_id = ?"
-    );
-    $check->bind_param("ii", $followerId, $followedId);
-    $check->execute();
-    $check->store_result();
+  // Confirm that the target account exists and is a seller
+  $sellerCheck = $conn->prepare("
+      SELECT user_id
+      FROM users
+      WHERE user_id = ?
+        AND account_type = 'seller'
+      LIMIT 1
+  ");
 
-    if ($check->num_rows > 0) {
-        // UNFOLLOW
-        $delete = $conn->prepare(
-            "DELETE FROM user_followers WHERE follower_id = ? AND followed_id = ?"
-        );
-        $delete->bind_param("ii", $followerId, $followedId);
-        $delete->execute();
-        $delete->close();
+  $sellerCheck->bind_param("i", $followedId);
+  $sellerCheck->execute();
+  $sellerCheck->store_result();
 
-        $isFollowing = false;
-    } else {
-        // FOLLOW
-        $insert = $conn->prepare(
-            "INSERT INTO user_followers (follower_id, followed_id) VALUES (?, ?)"
-        );
-        $insert->bind_param("ii", $followerId, $followedId);
-        $insert->execute();
-        $insert->close();
+  if ($sellerCheck->num_rows === 0) {
+      $sellerCheck->close();
 
-        $isFollowing = true;
-    }
-    $check->close();
+      echo json_encode([
+          'success' => false,
+          'error' => 'Seller account not found.'
+      ]);
+      exit();
+  }
 
-    /* Updated followers count */
-    $countStmt = $conn->prepare(
-        "SELECT COUNT(*) FROM user_followers WHERE followed_id = ?"
-    );
-    $countStmt->bind_param("i", $followedId);
-    $countStmt->execute();
-    $countStmt->bind_result($followersCount);
-    $countStmt->fetch();
-    $countStmt->close();
+  $sellerCheck->close();
 
-    echo json_encode([
-        'success' => true,
-        'is_following' => $isFollowing,
-        'followers' => $followersCount
-    ]);
-    exit();
+  // Check whether the relationship already exists
+  $check = $conn->prepare("
+      SELECT 1
+      FROM user_followers
+      WHERE follower_id = ?
+        AND followed_id = ?
+      LIMIT 1
+  ");
+
+  $check->bind_param("ii", $followerId, $followedId);
+  $check->execute();
+  $check->store_result();
+
+  if ($check->num_rows > 0) {
+
+      // UNFOLLOW
+      $delete = $conn->prepare("
+          DELETE FROM user_followers
+          WHERE follower_id = ?
+            AND followed_id = ?
+      ");
+
+      $delete->bind_param("ii", $followerId, $followedId);
+      $delete->execute();
+      $delete->close();
+
+      $isFollowing = false;
+
+  } else {
+
+      // FOLLOW
+      $insert = $conn->prepare("
+          INSERT INTO user_followers
+              (follower_id, followed_id)
+          VALUES (?, ?)
+      ");
+
+      $insert->bind_param("ii", $followerId, $followedId);
+      $insert->execute();
+      $insert->close();
+
+      $isFollowing = true;
+  }
+
+  $check->close();
+
+  // Get updated followers count
+  $countStmt = $conn->prepare("
+      SELECT COUNT(*)
+      FROM user_followers
+      WHERE followed_id = ?
+  ");
+
+  $countStmt->bind_param("i", $followedId);
+  $countStmt->execute();
+  $countStmt->bind_result($followersCount);
+  $countStmt->fetch();
+  $countStmt->close();
+
+  echo json_encode([
+      'success' => true,
+      'is_following' => $isFollowing,
+      'followers' => (int)$followersCount
+  ]);
+
+  exit();
 }
 
 /* ---------- HANDLE CART AJAX ---------- */
@@ -168,23 +228,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     $stockStmt->close();
 
     $productId = (int)($_POST['product_id'] ?? 0);
-    $sellerId  = (int)($_POST['seller_id'] ?? 0);
-    $quantity  = (int)($_POST['quantity'] ?? 1);
+    $quantity = (float)$item['quantity'];
 
-    // Fetch real price from database
-    $priceStmt = $conn->prepare("
-        SELECT price FROM productservicesrentals
-        WHERE product_id = ? LIMIT 1
+    if ($productId <= 0 || $quantity <= 0) {
+      echo json_encode([
+          'success' => false,
+          'error' => 'Invalid product or quantity'
+      ]);
+      exit();
+    }
+
+    /*
+    * ALWAYS retrieve the actual seller and price
+    * from the database. Never trust seller_id from JavaScript.
+    */
+    $productStmt = $conn->prepare("
+      SELECT user_id, selling_price
+      FROM productservicesrentals
+      WHERE product_id = ?
+        AND status = 'active'
+        AND is_public = 1
+      LIMIT 1
     ");
-    $priceStmt->bind_param("i", $productId);
-    $priceStmt->execute();
-    $priceStmt->bind_result($realPrice);
-    $priceStmt->fetch();
-    $priceStmt->close();
 
-    if (!$realPrice) {
-        echo json_encode(['success' => false, 'error' => 'Product not found']);
-        exit();
+    $productStmt->bind_param("i", $productId);
+    $productStmt->execute();
+
+    $productStmt->bind_result($productOwnerId, $realPrice);
+
+    if (!$productStmt->fetch()) {
+      $productStmt->close();
+
+      echo json_encode([
+          'success' => false,
+          'error' => 'Product not found or unavailable'
+      ]);
+      exit();
+    }
+
+    $productStmt->close();
+
+    $sellerId = (int)$productOwnerId;
+    $realPrice = (float)$realPrice;
+
+    // Prevent purchasing from your own store
+    if ($sellerId === (int)$userId) {
+      echo json_encode([
+          'success' => false,
+          'error' => 'You cannot purchase products from your own store.'
+      ]);
+      exit();
+    }
+
+    if ($realPrice <= 0) {
+      echo json_encode([
+          'success' => false,
+          'error' => 'Invalid product price'
+      ]);
+      exit();
     }
 
     // ✅ Validate
@@ -310,12 +411,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         ");
 
         $itemStmt->bind_param(
-          "iiiidd",
+          "iiiddd",
           $orderId,
           $productId,
           $sellerId,
           $quantity,
-          $price,
+          $realPrice,
           $subtotal
         );
 
@@ -327,7 +428,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             SET stock_quantity = stock_quantity - ?
             WHERE product_id = ? AND stock_quantity >= ?
         ");
-        $updateStock->bind_param("iii", $quantity, $productId, $quantity);
+        $updateStock->bind_param("did", $quantity, $productId, $quantity);
         $updateStock->execute();
         $updateStock->close();
 
@@ -479,12 +580,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $sellerStmt->bind_result($sellerId);
             $sellerStmt->fetch();
             $sellerStmt->close();
+            // Prevent purchasing products from your own store
+            if ((int)$sellerId === (int)$userId) {
+              throw new Exception(
+                  "You cannot purchase products from your own store."
+              );
+            }
 
             if (!$sellerId || !is_numeric($sellerId) || $sellerId <= 0) {
               error_log("❌ Invalid seller_id for product {$productId}: " . var_export($sellerId, true));
               throw new Exception("Seller not found for product ID {$productId}");
             }
-            $quantity  = (int)$item['quantity'];
+            $quantity = (float)$item['quantity'];
             $priceStmt = $conn->prepare("
               SELECT selling_price
               FROM productservicesrentals
@@ -545,7 +652,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             ");
 
             $itemStmt->bind_param(
-              "iiiidd",
+              "iiiddd",
               $orderId,
               $productId,
               $sellerId,
@@ -563,7 +670,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 SET stock_quantity = stock_quantity - ?
                 WHERE product_id = ? AND stock_quantity >= ?
             ");
-            $updateStock->bind_param("iii", $quantity, $productId, $quantity);
+            $updateStock->bind_param("did", $quantity, $productId, $quantity);
             $updateStock->execute();
             $updateStock->close();
 
@@ -601,7 +708,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 
     $productId = (int)($_POST['product_id'] ?? 0);
-    $quantity  = (int)($_POST['quantity'] ?? 1);
+    $quantity = (float)($_POST['quantity'] ?? 1);
 
     if ($productId <= 0 || $quantity <= 0) {
         echo json_encode([
@@ -613,17 +720,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     // Get available stock
     $stockStmt = $conn->prepare("
-        SELECT stock_quantity
-        FROM productservicesrentals
-        WHERE product_id = ?
-          AND status = 'active'
-          AND is_public = 1
-        LIMIT 1
+      SELECT stock_quantity, user_id
+      FROM productservicesrentals
+      WHERE product_id = ?
+        AND status = 'active'
+        AND is_public = 1
+      LIMIT 1
     ");
 
     $stockStmt->bind_param("i", $productId);
     $stockStmt->execute();
-    $stockStmt->bind_result($stock);
+    $stockStmt->bind_result($stock, $productOwnerId);
 
     if (!$stockStmt->fetch()) {
         $stockStmt->close();
@@ -631,6 +738,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         echo json_encode([
             'success' => false,
             'error' => 'Product not found or unavailable'
+        ]);
+        exit();
+    }
+    // Prevent sellers from adding their own products to their cart
+    if ((int)$productOwnerId === (int)$userId) {
+        $stockStmt->close();
+
+        echo json_encode([
+            'success' => false,
+            'error' => 'You cannot purchase products from your own store.'
         ]);
         exit();
     }
@@ -661,7 +778,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         $check->close();
 
-        $newQuantity = (int)$existingQuantity + $quantity;
+        $newQuantity = (float)$existingQuantity + $quantity;
 
         if ($newQuantity > $stock) {
             echo json_encode([
@@ -678,10 +795,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         ");
 
         $update->bind_param(
-            "iii",
-            $newQuantity,
-            $userId,
-            $productId
+          "dii",
+          $newQuantity,
+          $userId,
+          $productId
         );
 
         $update->execute();
@@ -698,10 +815,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         ");
 
         $insert->bind_param(
-            "iii",
-            $userId,
-            $productId,
-            $quantity
+          "iid",
+          $userId,
+          $productId,
+          $quantity
         );
 
         $insert->execute();
@@ -780,16 +897,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 
     $productId = (int)($_POST['product_id'] ?? 0);
-    $quantity  = (int)($_POST['quantity'] ?? 1);
+    $quantity  = (float)($_POST['quantity'] ?? 1);
 
-    if ($quantity <= 0) $quantity = 1;
+    if (!is_finite($quantity) || $quantity <= 0) {
+        echo json_encode([
+            'success' => false,
+            'error' => 'Invalid quantity'
+        ]);
+        exit();
+    }
 
     $stmt = $conn->prepare("
         UPDATE user_cart
         SET quantity = ?
         WHERE user_id = ? AND product_id = ?
     ");
-    $stmt->bind_param("iii", $quantity, $userId, $productId);
+
+    $stmt->bind_param("dii", $quantity, $userId, $productId);
     $stmt->execute();
     $stmt->close();
 
@@ -821,10 +945,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         $grouped = [];
         while ($row = $result->fetch_assoc()) {
-          $grouped[$row['seller_id']][] = $row;
-          if ($row['quantity'] > $row['stock_quantity']) {
-            throw new Exception("Stock exceeded");
+
+          // Prevent a buyer from checking out their own products
+          if ((int)$row['seller_id'] === (int)$userId) {
+              throw new Exception(
+                  "You cannot purchase products from your own store."
+              );
           }
+
+          if ($row['quantity'] > $row['stock_quantity']) {
+              throw new Exception("Stock exceeded");
+          }
+
+          $grouped[$row['seller_id']][] = $row;
         }
 
         foreach ($grouped as $sellerId => $items) {
@@ -861,7 +994,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             ");
 
               $itemStmt->bind_param(
-                "iiiidd",
+                "iiiddd",
                 $orderId,
                 $productId,
                 $sellerId,
@@ -930,7 +1063,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         echo json_encode(['success' => false, 'error' => 'Invalid order']);
         exit();
     }
+    // Final protection: reject payment for an order containing
+    // products owned by the logged-in buyer.
+    $selfPurchaseCheck = $conn->prepare("
+      SELECT COUNT(*)
+      FROM order_items
+      WHERE order_id = ?
+        AND seller_id = ?
+    ");
 
+    $selfPurchaseCheck->bind_param(
+      "ii",
+      $orderId,
+      $userId
+    );
+
+    $selfPurchaseCheck->execute();
+    $selfPurchaseCheck->bind_result($selfPurchaseCount);
+    $selfPurchaseCheck->fetch();
+    $selfPurchaseCheck->close();
+
+    if ($selfPurchaseCount > 0) {
+      echo json_encode([
+          'success' => false,
+          'error' => 'You cannot pay for products from your own store.'
+      ]);
+      exit();
+    }
     $conn->begin_transaction();
 
     try {
@@ -2050,10 +2209,10 @@ if (isset($_GET['seller'])) {
     window.productViewProducts = <?= $productViewProductsJson ?>;
   </script>
   <script src="assets/js/general.js" type="text/javascript" defer></script>
+  <script src="assets/js/product-view.js" defer></script>
   <script src="assets/js/cart.js" type="text/javascript" defer></script>
   <script src="assets/js/tab-system.js" type="text/javascript" defer></script>
   <script src="assets/js/marketDisplay.js" type="text/javascript" defer></script>
-  <script src="assets/js/product-view.js" defer></script>
 
   <script>
   document.querySelectorAll(".toggle").forEach(btn => {

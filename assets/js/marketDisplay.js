@@ -1,70 +1,124 @@
-
 // PLACE ORDER JS
+
 function toggleMarketDisplayVSOrder() {
+
   const sellerContainer = document.querySelector('.sellerProfileContainer');
   const tabsContainer   = document.querySelector('.tabs-container');
   const orderContainer  = document.getElementById('marketOrderContainer');
 
+  // Homepage elements in index.php
+  const homepageHeader = document.querySelector('.header-M');
+  const categoryBar    = document.querySelector('.category-bar');
+  const homepageMain  = document.querySelector('main.page');
+  const bottomNav      = document.querySelector('.bottom-nav');
+
   // Cart + overlays
-  const cartContainer   = document.getElementById('cart-container');
-  const cartOverlay     = document.getElementById('cartOverlay');
-  const payOverlay      = document.getElementById('payOverlay');
+  const cartContainer = document.getElementById('cart-container');
+  const cartOverlay   = document.getElementById('cartOverlay');
+  const payOverlay    = document.getElementById('payOverlay');
 
-  if (!sellerContainer || !tabsContainer || !orderContainer) return;
+  if (!orderContainer) {
+    console.error("marketOrderContainer was not found.");
+    return;
+  }
 
-  const isMarketVisible =
-      window.getComputedStyle(sellerContainer).display !== 'none';
+  const isOrderVisible =
+    window.getComputedStyle(orderContainer).display !== 'none';
 
   /* ================= SWITCH TO ORDER VIEW ================= */
-  if (isMarketVisible) {
 
-      // 🔴 Close cart if open
-      if (cartContainer) cartContainer.classList.remove('show');
-      if (cartOverlay)   cartOverlay.classList.remove('active');
-      if (payOverlay)    payOverlay.classList.remove('active');
+  if (!isOrderVisible) {
 
-      // 🔴 Restore scroll
-      document.body.style.overflow = '';
+    // Close cart if open
+    if (cartContainer) cartContainer.classList.remove('show');
+    if (cartOverlay) cartOverlay.classList.remove('active');
+    if (payOverlay) payOverlay.classList.remove('active');
 
-      // 🔴 Toggle main sections
+    document.body.style.overflow = '';
+
+    // MARKET DISPLAY PAGE
+    if (sellerContainer) {
       sellerContainer.style.display = 'none';
-      tabsContainer.style.display   = 'none';
-      orderContainer.style.display  = 'grid';
+    }
+
+    if (tabsContainer) {
+      tabsContainer.style.display = 'none';
+    }
+
+    // HOMEPAGE INDEX.PHP
+    if (homepageHeader) homepageHeader.style.display = 'none';
+    if (categoryBar) categoryBar.style.display = 'none';
+    if (homepageMain) homepageMain.style.display = 'none';
+    if (bottomNav) bottomNav.style.display = 'none';
+
+    // Show order container
+    orderContainer.style.display = 'grid';
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'instant'
+    });
 
   }
+
   /* ================= SWITCH BACK TO MARKET VIEW ================= */
+
   else {
 
+    orderContainer.style.display = 'none';
+
+    // MARKET DISPLAY PAGE
+    if (sellerContainer) {
       sellerContainer.style.display = 'flex';
-      tabsContainer.style.display   = 'block';
-      orderContainer.style.display  = 'none';
+    }
+
+    if (tabsContainer) {
+      tabsContainer.style.display = 'block';
+    }
+
+    // HOMEPAGE INDEX.PHP
+    if (homepageHeader) homepageHeader.style.display = '';
+    if (categoryBar) categoryBar.style.display = '';
+    if (homepageMain) homepageMain.style.display = '';
+    if (bottomNav) bottomNav.style.display = '';
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'instant'
+    });
+
   }
 }
+
+
 
 function goBackHandler() {
-  const sellerContainer = document.querySelector('.sellerProfileContainer');
-  const orderContainer  = document.getElementById('marketOrderContainer');
 
-  if (!sellerContainer || !orderContainer) return;
+  const orderContainer =
+    document.getElementById('marketOrderContainer');
 
-  // Check if order page is currently visible
-  const orderVisible = window.getComputedStyle(orderContainer).display !== 'none';
+  if (!orderContainer) {
+    window.history.back();
+    return;
+  }
+
+  const orderVisible =
+    window.getComputedStyle(orderContainer).display !== 'none';
 
   if (orderVisible) {
-    // Toggle back to market display
+
     toggleMarketDisplayVSOrder();
 
-    // Reload market page after toggling to update cart
-    setTimeout(() => {
-      location.reload();
-    }, 50); // small delay to ensure toggle finishes
   } else {
-    // Normal back behavior if not coming from order page
+
     window.history.back();
+
   }
 }
 
+
 function buyNow(button) {
+  closeProductView();
   const productId   = button.dataset.id;
   const name        = button.dataset.name;
   const price = Number(button.dataset.price);
@@ -182,8 +236,27 @@ function buyNow(button) {
   // Add product to backend cart
   fetch("marketDisplay.php", {
     method: "POST",
-    headers: {"Content-Type":"application/x-www-form-urlencoded"},
-    body: `action=add_to_cart&product_id=${productId}`
+    headers: {
+        "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: new URLSearchParams({
+        action: "add_to_cart",
+        product_id: productId,
+        quantity: 1
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (!data.success) {
+        showNotification(
+            data.error || "Unable to add this product to your order.",
+            3000,
+            "error"
+        );
+    }
+  })
+  .catch(error => {
+    console.error("Cart synchronization error:", error);
   });
   resetScrollFor();
 }
@@ -214,13 +287,15 @@ function placeOrder() {
   products.forEach(productEl => {
       const product_id = productEl.dataset.product;
       const seller_id  = productEl.dataset.seller;
-      const quantity   = parseInt(productEl.querySelector(".qty-number").textContent);
+      const quantity = Number(
+        productEl.querySelector(".qty-number").textContent
+      );
       const price = Number(productEl.dataset.price);
 
       if (
         !product_id ||
         !seller_id ||
-        !Number.isInteger(quantity) ||
+        !Number.isFinite(quantity) ||
         quantity < 1 ||
         !Number.isFinite(price) ||
         price <= 0
@@ -486,14 +561,14 @@ function proceedFromCart() {
       if (
         !Number.isFinite(price) ||
         price <= 0 ||
-        !Number.isInteger(quantity) ||
+        !Number.isFinite(quantity) ||
         quantity <= 0
       ) {
         console.error("Invalid cart item:", product);
         return;
       }
-        grandTotal += price * product.quantity;
-        totalItems += product.quantity;
+      grandTotal += price * quantity;
+      totalItems += quantity;
 
         const formattedPrice = price.toLocaleString('en-US', {
           minimumFractionDigits: 2,
@@ -609,7 +684,7 @@ function proceedFromCart() {
 
 function updateQuantity(productId, newQty) {
 
-  fetch("orders.php", {
+  fetch("marketDisplay.php", {
     method: "POST",
     headers: {"Content-Type": "application/x-www-form-urlencoded"},
     body: `action=update_quantity&product_id=${productId}&quantity=${newQty}`

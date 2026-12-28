@@ -966,10 +966,6 @@ document.addEventListener("click", function(e) {
    MANUAL QUANTITY INPUT
 --------------------------------------------------------- */
 
-/* ---------------------------------------------------------
-   MANUAL QUANTITY INPUT
---------------------------------------------------------- */
-
 document.addEventListener("change", function(e) {
 
     if (e.target.id !== "viewQuantity") return;
@@ -1114,32 +1110,32 @@ function viewAddToCart() {
 
   if (!activeProduct) return;
 
-  const productId = Number(activeProduct.id);
-  const quantity = Number(viewQuantity);
-  const stock = Number(activeProduct.stockQuantity || 0);
+    const productId = Number(activeProduct.id);
+    const quantity = Number(viewQuantity);
+    const stock = Number(activeProduct.stockQuantity ?? 0);
 
-  if (
-      !Number.isInteger(productId) ||
-      productId <= 0 ||
-      !Number.isInteger(quantity) ||
-      quantity <= 0
-  ) {
-      showNotification(
-          "Invalid product or quantity.",
-          3000,
-          "warning"
-      );
-      return;
-  }
+    if (
+        !Number.isInteger(productId) ||
+        productId <= 0 ||
+        !Number.isFinite(quantity) ||
+        quantity <= 0
+    ) {
+        showNotification(
+            "Invalid product or quantity.",
+            3000,
+            "warning"
+        );
+        return;
+    }
 
-  if (quantity > stock) {
-      showNotification(
-          "Requested quantity exceeds available stock.",
-          3000,
-          "warning"
-      );
-      return;
-  }
+    if (quantity > stock) {
+        showNotification(
+            "Requested quantity exceeds available stock.",
+            3000,
+            "warning"
+        );
+        return;
+    }
 
   const formData = new URLSearchParams();
 
@@ -1194,19 +1190,48 @@ function viewAddToCart() {
 
 function viewBuyNow() {
 
-  if (!activeProduct) return;
+    if (!activeProduct) {
+        showNotification("Please select a product.", 3000, "warning");
+        return;
+    }
 
-  viewAddToCart();
+    const productId = Number(activeProduct.id);
+    const quantity = Number(viewQuantity);
+    const price = Number(activeProduct.price);
+    const stock = Number(activeProduct.stockQuantity ?? 0);
 
-  /*
-    Connect this URL to your actual Makethub checkout page.
-    Update it when your checkout route is ready.
-  */
+    if (!Number.isInteger(productId) || productId <= 0) {
+        showNotification("Invalid product.", 3000, "warning");
+        return;
+    }
 
-  const checkoutURL = "checkout.php";
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > stock) {
+        showNotification("Please select a valid quantity.", 3000, "warning");
+        return;
+    }
 
-  window.location.href = checkoutURL;
+    if (!Number.isFinite(price) || price <= 0) {
+        showNotification("Invalid product price.", 3000, "warning");
+        return;
+    }
 
+    if (typeof buyNow !== "function") {
+        console.error("Marketplace buyNow() function is unavailable.");
+        showNotification("Checkout is temporarily unavailable.", 3000, "error");
+        return;
+    }
+
+    // Adapt the selected product to the button-data interface
+    // expected by the marketplace buyNow() function.
+    const trigger = document.createElement("button");
+
+    trigger.dataset.id = String(productId);
+    trigger.dataset.name = activeProduct.description || activeProduct.title || "Product";
+    trigger.dataset.price = String(price);
+    trigger.dataset.image = activeProduct.image || "";
+    trigger.dataset.quantity = String(quantity);
+
+    buyNow(trigger);
 }
 
 /* RELATED PRODUCTS */
